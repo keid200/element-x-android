@@ -9,9 +9,11 @@
 package io.element.android.libraries.mediaviewer.impl.gallery
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,11 +51,13 @@ import io.element.android.libraries.designsystem.atomic.molecules.IconTitleSubti
 import io.element.android.libraries.designsystem.background.OnboardingBackground
 import io.element.android.libraries.designsystem.components.BigIcon
 import io.element.android.libraries.designsystem.components.async.AsyncFailure
+import io.element.android.libraries.designsystem.components.blurhash.blurHashBackground
 import io.element.android.libraries.designsystem.components.button.BackButton
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.aliasScreenTitle
 import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
+import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.LinearProgressIndicator
 import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.SegmentedButton
@@ -78,6 +82,7 @@ import io.element.android.libraries.mediaviewer.impl.gallery.ui.VoiceItemView
 import io.element.android.libraries.mediaviewer.impl.model.GroupedMediaItems
 import io.element.android.libraries.mediaviewer.impl.model.MediaItem
 import io.element.android.libraries.mediaviewer.impl.model.id
+import io.element.android.libraries.mediaviewer.impl.model.isMediaValid
 import io.element.android.libraries.voiceplayer.api.VoiceMessageState
 import kotlinx.collections.immutable.ImmutableList
 
@@ -316,46 +321,56 @@ private fun MediaGalleryFilesList(
             contentType = { it::class.java },
         ) { item ->
             when (item) {
-                is MediaItem.File -> FileItemView(
-                    modifier = Modifier.animateItem(),
-                    file = item,
-                    onClick = { onItemClick(item) },
-                    onLongClick = {
-                        eventSink(MediaGalleryEvent.OpenInfo(item))
-                    },
-                )
-                is MediaItem.Audio -> AudioItemView(
-                    modifier = Modifier.animateItem(),
-                    audio = item,
-                    onClick = { onItemClick(item) },
-                    onLongClick = {
-                        eventSink(MediaGalleryEvent.OpenInfo(item))
-                    },
-                )
-                is MediaItem.Voice -> {
-                    val presenter: Presenter<VoiceMessageState> = presenterFactories.rememberPresenter(item)
-                    VoiceItemView(
-                        modifier = Modifier.animateItem(),
-                        state = presenter.present(),
-                        voice = item,
-                        onLongClick = {
-                            eventSink(MediaGalleryEvent.OpenInfo(item))
-                        },
-                    )
+                is MediaItem.Event if item.isMediaValid() == true -> {
+                    when (item) {
+                        is MediaItem.File -> FileItemView(
+                            modifier = Modifier.animateItem(),
+                            file = item,
+                            onClick = { onItemClick(item) },
+                            onLongClick = {
+                                eventSink(MediaGalleryEvent.OpenInfo(item))
+                            },
+                        )
+                        is MediaItem.Audio -> AudioItemView(
+                            modifier = Modifier.animateItem(),
+                            audio = item,
+                            onClick = { onItemClick(item) },
+                            onLongClick = {
+                                eventSink(MediaGalleryEvent.OpenInfo(item))
+                            },
+                        )
+                        is MediaItem.Voice -> {
+                            val presenter: Presenter<VoiceMessageState> = presenterFactories.rememberPresenter(item)
+                            VoiceItemView(
+                                modifier = Modifier.animateItem(),
+                                state = presenter.present(),
+                                voice = item,
+                                onLongClick = {
+                                    eventSink(MediaGalleryEvent.OpenInfo(item))
+                                },
+                            )
+                        }
+                        is MediaItem.Image,
+                        is MediaItem.Video -> {
+                            // Should not happen
+                        }
+                    }
+                }
+                is MediaItem.Event if item.isMediaValid() == false -> {
+                    // TODO: Show error state for invalid items
                 }
                 is MediaItem.DateSeparator -> DateItemView(
                     modifier = Modifier.animateItem(),
                     item = item
                 )
-                is MediaItem.Image,
-                is MediaItem.Video -> {
-                    // Should not happen
-                }
                 is MediaItem.LoadingIndicator -> LoadingMoreIndicator(
                     modifier = Modifier.animateItem(),
                     item = item,
                     eventSink = eventSink,
                 )
+                else -> {
+                    // Should not happen
+                }
             }
         }
     }
@@ -387,41 +402,72 @@ private fun MediaGalleryImageGrid(
             key = { it.id() },
             contentType = { it::class.java },
         ) { item ->
+            val blurHash = when (item) {
+                is MediaItem.Image -> item.blurHash
+                is MediaItem.Video -> item.blurHash
+                else -> null
+            }
+
+            val blurHashBackgroundModifier = if (blurHash != null) {
+                Modifier.blurHashBackground(blurHash)
+            } else {
+                Modifier
+            }
+
             when (item) {
+                is MediaItem.Event if item.validationState.value.dataOrNull() == true -> {
+                    when (item) {
+                        is MediaItem.Audio -> {
+                            // Should not happen
+                        }
+                        is MediaItem.Voice -> {
+                            // Should not happen
+                        }
+                        is MediaItem.File -> {
+                            // Should not happen
+                        }
+                        is MediaItem.Image -> ImageItemView(
+                            modifier = blurHashBackgroundModifier.animateItem(),
+                            image = item,
+                            onClick = { onItemClick(item) },
+                            onLongClick = {
+                                eventSink(MediaGalleryEvent.OpenInfo(item))
+                            },
+                        )
+                        is MediaItem.Video -> VideoItemView(
+                            modifier = blurHashBackgroundModifier.animateItem(),
+                            video = item,
+                            onClick = { onItemClick(item) },
+                            onLongClick = {
+                                eventSink(MediaGalleryEvent.OpenInfo(item))
+                            },
+                        )
+                    }
+                }
+                is MediaItem.Event if item.validationState.value.dataOrNull() == false -> {
+                    Box(modifier = Modifier.background(ElementTheme.colors.bgCriticalSubtle).aspectRatio(1f), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = CompoundIcons.Error(),
+                            tint = ElementTheme.colors.iconCriticalPrimary,
+                            contentDescription = "Invalid media",
+                        )
+                    }
+                }
+                is MediaItem.Event if item.validationState.value.isLoading() -> {
+                    Box(modifier = blurHashBackgroundModifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
                 is MediaItem.DateSeparator -> DateItemView(
                     modifier = Modifier.animateItem(),
                     item = item,
-                )
-                is MediaItem.Audio -> {
-                    // Should not happen
-                }
-                is MediaItem.Voice -> {
-                    // Should not happen
-                }
-                is MediaItem.File -> {
-                    // Should not happen
-                }
-                is MediaItem.Image -> ImageItemView(
-                    modifier = Modifier.animateItem(),
-                    image = item,
-                    onClick = { onItemClick(item) },
-                    onLongClick = {
-                        eventSink(MediaGalleryEvent.OpenInfo(item))
-                    },
-                )
-                is MediaItem.Video -> VideoItemView(
-                    modifier = Modifier.animateItem(),
-                    video = item,
-                    onClick = { onItemClick(item) },
-                    onLongClick = {
-                        eventSink(MediaGalleryEvent.OpenInfo(item))
-                    },
                 )
                 is MediaItem.LoadingIndicator -> LoadingMoreIndicator(
                     modifier = Modifier.animateItem(),
                     item = item,
                     eventSink = eventSink,
                 )
+                else -> {}
             }
         }
     }

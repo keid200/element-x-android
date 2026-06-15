@@ -11,6 +11,7 @@ package io.element.android.libraries.mediaviewer.impl.gallery
 import android.content.ActivityNotFoundException
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,7 @@ import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import io.element.android.features.contentscanner.api.ContentScannerService
 import io.element.android.libraries.androidutils.R
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
@@ -44,7 +46,10 @@ import io.element.android.libraries.mediaviewer.impl.model.mediaInfo
 import io.element.android.libraries.mediaviewer.impl.model.mediaPermissions
 import io.element.android.libraries.mediaviewer.impl.model.mediaSource
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 @AssistedInject
 class MediaGalleryPresenter(
@@ -55,6 +60,7 @@ class MediaGalleryPresenter(
     private val mediaLoader: MatrixMediaLoader,
     private val localMediaActions: LocalMediaActions,
     private val snackbarDispatcher: SnackbarDispatcher,
+    private val contentScannerService: ContentScannerService,
 ) : Presenter<MediaGalleryState> {
     @AssistedFactory
     interface Factory {
@@ -62,6 +68,8 @@ class MediaGalleryPresenter(
             navigator: MediaGalleryNavigator,
         ): MediaGalleryPresenter
     }
+
+    private val mediaValidationState = ConcurrentHashMap<String, MutableState<AsyncData<Boolean>>>()
 
     @Composable
     override fun present(): MediaGalleryState {
@@ -74,6 +82,21 @@ class MediaGalleryPresenter(
 
         val groupedMediaItems by remember {
             mediaGalleryDataSource.groupedMediaItemsFlow()
+                .onEach { groupedItems ->
+                    if (groupedItems is AsyncData.Success) {
+                        val items = groupedItems.data.getItems(mode)
+                        items.forEach { item ->
+                            if (item is MediaItem.Event) {
+                                val url = item.mediaSource().safeUrl
+                                if (!mediaValidationState.contains(url)) {
+                                    mediaValidationState[url] = item.validationState as MutableState<AsyncData<Boolean>>
+                                }
+                                val eventId = item.eventId() ?: return@forEach
+                                coroutineScope.validateMedia(eventId, item)
+                            }
+                        }
+                    }
+                }
         }
             .collectAsState(AsyncData.Uninitialized)
 
@@ -218,6 +241,22 @@ class MediaGalleryPresenter(
                 val snackbarMessage = SnackbarMessage(mediaActionsError(it))
                 snackbarDispatcher.post(snackbarMessage)
             }
+    }
+
+    private fun CoroutineScope.validateMedia(eventId: EventId, mediaItem: MediaItem.Event) {
+        launch {
+            val mediaSource = mediaItem.mediaSource()
+            val url = mediaSource.safeUrl
+            val currentState = mediaValidationState[url] ?: return@launch
+
+            if (currentState.value.isLoading() || currentState.value.isSuccess()) {
+                return@launch
+            }
+
+            contentScannerService.scan(eventId, mediaSource) {
+                currentState.value = it
+            }
+        }
     }
 
     private fun mediaActionsError(throwable: Throwable): Int {

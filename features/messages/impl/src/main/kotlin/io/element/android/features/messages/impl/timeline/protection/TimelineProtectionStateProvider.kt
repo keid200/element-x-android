@@ -8,6 +8,9 @@
 
 package io.element.android.features.messages.impl.timeline.protection
 
+import io.element.android.libraries.matrix.api.core.EventId
+import kotlinx.collections.immutable.toImmutableSet
+
 fun aTimelineProtectionState(
     protectionState: ProtectionState = ProtectionState.RenderAll,
     eventSink: (TimelineProtectionEvent) -> Unit = {},

@@ -41,24 +41,29 @@ fun TimelineItemAttachmentView(
     caption: String?,
     onContentLayoutChange: (ContentAvoidingLayoutData) -> Unit,
     modifier: Modifier = Modifier,
+    isDangerous: Boolean = false,
 ) {
     Column(
         modifier = modifier,
     ) {
-        TimelineItemAttachmentHeaderView(
-            icon = icon,
-            iconContentDescription = iconContentDescription,
-            filename = filename,
-            fileExtensionAndSize = fileExtensionAndSize,
-            hasCaption = caption != null,
-            onContentLayoutChange = onContentLayoutChange,
-        )
-        if (caption != null) {
-            TimelineItemAttachmentCaptionView(
-                modifier = Modifier.padding(top = 4.dp),
-                caption = caption,
+        if (!isDangerous) {
+            TimelineItemAttachmentHeaderView(
+                icon = icon,
+                iconContentDescription = iconContentDescription,
+                filename = filename,
+                fileExtensionAndSize = fileExtensionAndSize,
+                hasCaption = caption != null,
                 onContentLayoutChange = onContentLayoutChange,
             )
+            if (caption != null) {
+                TimelineItemAttachmentCaptionView(
+                    modifier = Modifier.padding(top = 4.dp),
+                    caption = caption,
+                    onContentLayoutChange = onContentLayoutChange,
+                )
+            }
+        } else {
+            TimelineItemDangerousFileView()
         }
     }
 }

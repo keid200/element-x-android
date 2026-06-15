@@ -14,6 +14,8 @@ sealed interface WellknownRetrieverResult<out T> {
      */
     data class Success<out T>(val data: T) : WellknownRetrieverResult<T>
 
+    data class Outdated<out T>(val data: T) : WellknownRetrieverResult<T>
+
     /**
      * Well-known data is not found (file does not exist server side, we got a 404).
      */
@@ -26,6 +28,7 @@ sealed interface WellknownRetrieverResult<out T> {
 
     fun dataOrNull(): T? = when (this) {
         is Success<T> -> data
+        is Outdated<T> -> data
         is Error -> null
         NotFound -> null
     }
