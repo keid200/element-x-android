@@ -124,7 +124,7 @@ android {
             signingConfig = signingConfigs.getByName("debug")
 
             optimization {
-                enable = true
+                enable = false
                 keepRules {
                     files.add(File(projectDir, "common-proguard-rules.pro"))
                     files.add(getDefaultProguardFile("proguard-android-optimize.txt"))
