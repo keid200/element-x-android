@@ -46,8 +46,8 @@ fun RowScope.NavigationBarItem(
 object ElementNavigationBarItemDefaults {
     @Composable
     fun colors() = NavigationBarItemDefaults.colors().copy(
-        selectedIconColor = ElementTheme.colors.iconPrimary,
-        selectedTextColor = ElementTheme.colors.textPrimary,
+        selectedIconColor = ElementTheme.colors.iconAccentPrimary,
+        selectedTextColor = ElementTheme.colors.textActionAccent,
         unselectedIconColor = ElementTheme.colors.iconTertiary,
         unselectedTextColor = ElementTheme.colors.textDisabled,
         selectedIndicatorColor = Color.Transparent,
