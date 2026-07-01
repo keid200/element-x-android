@@ -284,8 +284,8 @@ class DefaultElementClassicConnection(
             if (elementXCanConnect) {
                 state
             } else {
-                Timber.tag(loggerTag.value).w("Cannot import session because the homeserver is not compatible with Element X")
-                ElementClassicConnectionState.Error("The homeserver is not compatible with Element X")
+                Timber.tag(loggerTag.value).w("Cannot import session because the homeserver is not compatible with Silent")
+                ElementClassicConnectionState.Error("The homeserver is not compatible with Silent")
             }
         } else {
             state
@@ -301,16 +301,16 @@ class DefaultElementClassicConnection(
                 Timber.tag(loggerTag.value).d("Ready state for user: %s", state.elementClassicSession.userId)
             }
             ElementClassicConnectionState.ElementClassicReadyNoSession -> {
-                Timber.tag(loggerTag.value).d("No session from Element Classic")
+                Timber.tag(loggerTag.value).d("No session from Silent")
             }
             ElementClassicConnectionState.ElementClassicNotFound -> {
-                Timber.tag(loggerTag.value).d("Element Classic not found")
+                Timber.tag(loggerTag.value).d("Silent not found")
             }
             ElementClassicConnectionState.Idle -> {
                 Timber.tag(loggerTag.value).d("Idle")
             }
         }
-        // Also give the Element Classic session info to the MatrixAuthenticationService
+        // Also give the Silent session info to the MatrixAuthenticationService
         matrixAuthenticationService.setElementClassicSession(
             session = (state as? ElementClassicConnectionState.ElementClassicReady)?.elementClassicSession
         )
@@ -330,7 +330,7 @@ class DefaultElementClassicConnection(
                 val roomKeysVersion = getString(KEY_ROOM_KEYS_VERSION_STR)
                     .also {
                         if (secrets != null && it == null) {
-                            Timber.tag(loggerTag.value).w("Room keys version is null, outdated version of Element Classic, ignore secrets")
+                            Timber.tag(loggerTag.value).w("Room keys version is null, outdated version of Silent, ignore secrets")
                             // In this case, just ignore the secrets, the SDK will not accept them anyway
                             secrets = null
                         }
@@ -343,7 +343,7 @@ class DefaultElementClassicConnection(
                     matrixAuthenticationService.doSecretsContainBackupKey(userId, secrets, roomKeysVersion)
                 Timber.tag(loggerTag.value).d(
                     buildString {
-                        append("Receiving session $userId ($displayName) from Element Classic, with secrets: ")
+                        append("Receiving session $userId ($displayName) from Silent, with secrets: ")
                         append(secrets != null)
                         append(", with roomKeysVersion: ")
                         append(roomKeysVersion != null)
@@ -370,7 +370,7 @@ class DefaultElementClassicConnection(
         }
     }
 
-    // Everything in this companion object must match what is defined in Element Classic
+    // Everything in this companion object must match what is defined in Silent
     companion object {
         const val ELEMENT_CLASSIC_SERVICE_FULL_CLASS_NAME = "im.vector.app.features.importer.ImporterService"
 

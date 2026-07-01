@@ -39,7 +39,7 @@ import kotlin.time.Duration.Companion.seconds
  * It listens for audio device changes and updates the WebView with the available devices.
  * It also handles the selection of the audio device by the user in the WebView and the default audio device based on the device type.
  *
- * See also: [Element Call controls docs.](https://github.com/element-hq/element-call/blob/livekit/docs/controls.md#audio-devices)
+ * See also: [Silent Call controls docs.](https://github.com/element-hq/element-call/blob/livekit/docs/controls.md#audio-devices)
  */
 class WebViewAudioManager(
     private val webView: WebView,
@@ -143,7 +143,7 @@ class WebViewAudioManager(
 
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
             // Update the available devices
-            // Element Call will then decide to switch devices if needed
+            // Silent Call will then decide to switch devices if needed
             setAvailableAudioDevices()
         }
     }
@@ -375,12 +375,12 @@ class WebViewAudioManager(
     }
 
     /**
-     * Sets whether the audio is enabled for Element Call in the WebView.
+     * Sets whether the audio is enabled for Silent Call in the WebView.
      * It will only perform the change if the audio state has changed.
      */
     private fun setAudioEnabled(enabled: Boolean) {
         coroutineScope.launch(Dispatchers.Main) {
-            Timber.d("Setting audio enabled in Element Call: $enabled")
+            Timber.d("Setting audio enabled in Silent Call: $enabled")
             if (isWebViewAudioEnabled.getAndSet(enabled) != enabled) {
                 webView.evaluateJavascript("controls.setAudioEnabled($enabled);", null)
             }

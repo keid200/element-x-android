@@ -176,7 +176,7 @@ interface MatrixClient {
     suspend fun canReportRoom(): Boolean
 
     /**
-     * Return true if Livekit Rtc is supported, i.e. if Element Call is available.
+     * Return true if Livekit Rtc is supported, i.e. if Silent Call is available.
      */
     suspend fun isLivekitRtcSupported(): Boolean
 

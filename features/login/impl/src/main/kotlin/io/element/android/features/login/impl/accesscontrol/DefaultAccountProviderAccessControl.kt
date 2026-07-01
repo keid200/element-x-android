@@ -37,7 +37,7 @@ class DefaultAccountProviderAccessControl(
         accountProviderUrl: String,
     ) {
         if (enterpriseService.isEnterpriseBuild.not()) {
-            // Ensure that Element Pro is not required for this account provider
+            // Ensure that Silent is not required for this account provider
             val wellKnown = wellknownRetriever.getElementWellKnown(
                 baseUrl = accountProviderUrl.ensureProtocol(),
             ).dataOrNull()

@@ -181,7 +181,7 @@ class CallScreenPresenter(
                     if (!ignoreWebViewError) {
                         webViewError = event.description.orEmpty()
                     }
-                    // Else ignore the error, give a chance the Element Call to recover by itself.
+                    // Else ignore the error, give a chance the Silent Call to recover by itself.
                 }
             }
         }

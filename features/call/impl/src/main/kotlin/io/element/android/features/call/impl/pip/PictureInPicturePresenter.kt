@@ -76,7 +76,7 @@ class PictureInPicturePresenter(
     }
 
     /**
-     * Enters Picture-in-Picture mode, if allowed by Element Call.
+     * Enters Picture-in-Picture mode, if allowed by Silent Call.
      */
     private suspend fun switchToPip(pipController: PipController?) {
         if (isPipSupported) {

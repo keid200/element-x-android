@@ -41,7 +41,7 @@
   <string name="screen_onboarding_sign_up">"Crear cuenta"</string>
   <string name="screen_onboarding_welcome_message">"Bienvenido al %1$s más rápido de todos los tiempos. Diseñado para la velocidad y la simplicidad."</string>
   <string name="screen_onboarding_welcome_subtitle">"Bienvenido a %1$s. Vitaminado, para mayor rapidez y sencillez."</string>
-  <string name="screen_onboarding_welcome_title">"Siéntete en tu Elemento"</string>
+  <string name="screen_onboarding_welcome_title">"Siéntete en tu Silento"</string>
   <string name="screen_qr_code_login_connecting_subtitle">"Estableciendo una conexión segura"</string>
   <string name="screen_qr_code_login_connection_note_secure_state_description">"No se pudo establecer una conexión segura con el nuevo dispositivo. Tus dispositivos actuales siguen siendo seguros y no tienes que preocuparte por ellos."</string>
   <string name="screen_qr_code_login_connection_note_secure_state_list_header">"¿Y ahora qué?"</string>
@@ -86,7 +86,7 @@ Intenta iniciar sesión manualmente o escanea el código QR con otro dispositivo
   <string name="screen_qr_code_login_verify_code_subtitle">"Puede que tu proveedor de cuentas te pida el siguiente código para verificar el inicio de sesión."</string>
   <string name="screen_qr_code_login_verify_code_title">"Tu código de verificación"</string>
   <string name="screen_server_confirmation_change_server">"Cambiar proveedor de cuentas"</string>
-  <string name="screen_server_confirmation_message_login_element_dot_io">"Un servidor privado para los empleados de Element."</string>
+  <string name="screen_server_confirmation_message_login_element_dot_io">"Un servidor privado para los empleados de Silent."</string>
   <string name="screen_server_confirmation_message_login_matrix_dot_org">"Matrix es una red abierta para una comunicación segura y descentralizada."</string>
   <string name="screen_server_confirmation_message_register">"Aquí es donde se alojarán tus conversaciones — justo como utilizarías un proveedor de correo electrónico para guardar tus correos electrónicos."</string>
   <string name="screen_server_confirmation_title_login">"Estás a punto de iniciar sesión en %1$s"</string>

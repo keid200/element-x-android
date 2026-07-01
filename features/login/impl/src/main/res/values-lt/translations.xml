@@ -14,8 +14,8 @@
   <string name="screen_change_account_provider_subtitle">"Naudokite kitą paskyros teikėją, pavyzdžiui, savo privatų serverį arba darbo paskyrą."</string>
   <string name="screen_change_account_provider_title">"Keisti paskyros teikėją"</string>
   <string name="screen_change_server_error_element_pro_required_action_android">"„Google Play“"</string>
-  <string name="screen_change_server_error_element_pro_required_message">"„Element Pro“ programa privaloma teikėjoje %1$s. Atsisiųskite ją iš parduotuvės."</string>
-  <string name="screen_change_server_error_element_pro_required_title">"„Element Pro“ privaloma"</string>
+  <string name="screen_change_server_error_element_pro_required_message">"„Silent“ programa privaloma teikėjoje %1$s. Atsisiųskite ją iš parduotuvės."</string>
+  <string name="screen_change_server_error_element_pro_required_title">"„Silent“ privaloma"</string>
   <string name="screen_change_server_error_invalid_homeserver">"Nepavyko pasiekti šio pagrindinio serverio. Patikrinkite, ar teisingai įvedėte serverio URL. Jei URL yra teisingas, susisiekite su serverio administratoriumi dėl tolimesnės pagalbos."</string>
   <string name="screen_change_server_error_invalid_well_known">"Serveris nepasiekiamas dėl problemos .labai-zinomame faile:
 %1$s"</string>
@@ -46,7 +46,7 @@
   <string name="screen_onboarding_welcome_subtitle">"Sveiki atvykę į „%1$s“. Pagerintas spartai ir paprastumui."</string>
   <string name="screen_onboarding_welcome_title">"Būkite savo stichijoje"</string>
   <string name="screen_server_confirmation_change_server">"Keisti paskyros teikėją"</string>
-  <string name="screen_server_confirmation_message_login_element_dot_io">"Privatus serveris “Element” darbuotojams."</string>
+  <string name="screen_server_confirmation_message_login_element_dot_io">"Privatus serveris “Silent” darbuotojams."</string>
   <string name="screen_server_confirmation_message_login_matrix_dot_org">"Matrix yra atviras tinklas, skirtas saugiam, decentralizuotam bendravimui."</string>
   <string name="screen_server_confirmation_message_register">"Čia bus saugomi Jūsų pokalbiai - panašiai kaip el. pašto paslaugų teikėjas saugo Jūsų el. laiškus."</string>
   <string name="screen_server_confirmation_title_login">"Jūs ruošiatės prisijungti prie %1$s"</string>
