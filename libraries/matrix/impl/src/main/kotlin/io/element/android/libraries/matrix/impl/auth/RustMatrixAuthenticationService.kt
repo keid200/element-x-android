@@ -70,7 +70,7 @@ class RustMatrixAuthenticationService(
     private val oAuthConfigurationProvider: OAuthConfigurationProvider,
     private val enterpriseService: EnterpriseService,
 ) : MatrixAuthenticationService {
-    // Any existing Element Classic session that we want to try to import secrets from during login.
+    // Any existing Silent session that we want to try to import secrets from during login.
     private var elementClassicSession: ElementClassicSession? = null
 
     // Passphrase which will be used for new sessions. Existing sessions will use the passphrase
@@ -147,7 +147,7 @@ class RustMatrixAuthenticationService(
                 client.login(
                     username = username,
                     password = password,
-                    initialDeviceName = "Element X Android",
+                    initialDeviceName = "Silent Android",
                     deviceId = null,
                 )
                 // Ensure that the user is not already logged in with the same account
@@ -184,9 +184,9 @@ class RustMatrixAuthenticationService(
                 val secrets = it.secrets
                 val roomKeysVersion = it.roomKeysVersion
                 if (secrets == null || roomKeysVersion == null) {
-                    Timber.d("No secrets or roomKeysVersion found for Element Classic session ${it.userId}, skipping import")
+                    Timber.d("No secrets or roomKeysVersion found for Silent session ${it.userId}, skipping import")
                 } else {
-                    Timber.d("Trying to import secrets for Element Classic session ${it.userId}")
+                    Timber.d("Trying to import secrets for Silent session ${it.userId}")
                     runCatchingExceptions {
                         SecretsBundleWithUserId.fromStr(
                             userId = it.userId.value,
@@ -196,7 +196,7 @@ class RustMatrixAuthenticationService(
                             client.encryption().importSecretsBundle(secretsBundle)
                         }
                     }.onFailure { failure ->
-                        Timber.e(failure, "Failed to import secrets for Element Classic session ${it.userId}")
+                        Timber.e(failure, "Failed to import secrets for Silent session ${it.userId}")
                     }
                 }
             }
@@ -216,7 +216,7 @@ class RustMatrixAuthenticationService(
                 secretsBundle.containsBackupKey()
             }
         } catch (failure: Exception) {
-            Timber.e(failure, "Failed to parse secrets for Element Classic session $userId")
+            Timber.e(failure, "Failed to parse secrets for Silent session $userId")
             false
         }
     }

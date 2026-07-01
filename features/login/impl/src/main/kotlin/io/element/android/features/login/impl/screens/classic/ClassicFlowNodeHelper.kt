@@ -45,7 +45,7 @@ class ClassicFlowNodeHelper(
                 when (elementClassicConnectionState) {
                     ElementClassicConnectionState.Idle -> {
                         // Ensure user is not stuck on the loading screen.
-                        // If Element Classic is taking too long to communicate (or crashes), unblock the user after a few seconds.
+                        // If Silent is taking too long to communicate (or crashes), unblock the user after a few seconds.
                         flow {
                             emit(NavigationEvent.Idle)
                             delay(5_000)

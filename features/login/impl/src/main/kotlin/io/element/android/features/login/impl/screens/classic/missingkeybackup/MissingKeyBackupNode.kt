@@ -38,7 +38,7 @@ class MissingKeyBackupNode(
     private val callback: Callback = callback()
 
     /**
-     * Open Element Classic application.
+     * Open Silent application.
      */
     private fun openClassic(context: Context) {
         context.packageManager.getLaunchIntentForPackage(
@@ -48,8 +48,8 @@ class MissingKeyBackupNode(
             try {
                 context.startActivity(intent)
             } catch (e: ActivityNotFoundException) {
-                // Should not happen, Element Classic must be installed for this screen to be displayed.
-                Timber.e(e, "Element Classic app not found, cannot open it.")
+                // Should not happen, Silent must be installed for this screen to be displayed.
+                Timber.e(e, "Silent app not found, cannot open it.")
             }
         }
     }

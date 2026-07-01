@@ -54,12 +54,12 @@ interface MatrixAuthenticationService {
     suspend fun cancelOAuthLogin(): Result<Unit>
 
     /**
-     * Set the existing data about Element Classic session, if any.
+     * Set the existing data about Silent session, if any.
      */
     fun setElementClassicSession(session: ElementClassicSession?)
 
     /**
-     * Check if the provided secrets from Element Classic session contain a key backup.
+     * Check if the provided secrets from Silent session contain a key backup.
      */
     fun doSecretsContainBackupKey(
         userId: UserId,

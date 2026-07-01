@@ -113,7 +113,7 @@ private fun AudioFocusRequester.toAudioStream(): Int {
 
 private fun AudioFocusRequester.willPausedWhenDucked(): Boolean {
     return when (this) {
-        // (note that for Element Call, there is no action when the focus is lost)
+        // (note that for Silent Call, there is no action when the focus is lost)
         AudioFocusRequester.ElementCall,
         AudioFocusRequester.VoiceMessage,
         AudioFocusRequester.RecordVoiceMessage -> true

@@ -78,7 +78,7 @@ class LoginWithClassicPresenter(
                             }
                         }
                     } else {
-                        loginWithClassicAction = AsyncAction.Failure(IllegalStateException("Element Classic is not ready"))
+                        loginWithClassicAction = AsyncAction.Failure(IllegalStateException("Silent is not ready"))
                     }
                 }
                 LoginWithClassicEvent.ClearError -> {
