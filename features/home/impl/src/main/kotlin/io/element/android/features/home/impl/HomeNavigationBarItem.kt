@@ -31,6 +31,11 @@ enum class HomeNavigationBarItem(
         Spaces -> if (isSelected) CompoundIcons.SpaceSolid() else CompoundIcons.Space()
     }
 
+    fun label() = when (this) {
+        Chats -> "Messages"
+        Spaces -> "Circles"
+    }
+
     companion object {
         fun from(index: Int): HomeNavigationBarItem {
             return entries.getOrElse(index) { Chats }
