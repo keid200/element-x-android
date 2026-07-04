@@ -10,7 +10,9 @@ package io.element.android.features.home.impl.spaces
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.spaces.SpaceRoom
+import io.element.android.libraries.previewutils.room.aRoomMemberList
 import io.element.android.libraries.previewutils.room.aSpaceRoom
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
@@ -40,6 +42,8 @@ open class HomeSpacesStateProvider : PreviewParameterProvider<HomeSpacesState> {
 internal fun aHomeSpacesState(
     space: CurrentSpace = CurrentSpace.Root,
     spaceRooms: List<SpaceRoom> = aListOfSpaceRooms(),
+    selectedSpaceRoomId: RoomId? = spaceRooms.firstOrNull()?.roomId,
+    selectedSpaceMembers: List<RoomMember>? = aRoomMemberList(),
     seenSpaceInvites: Set<RoomId> = emptySet(),
     hideInvitesAvatar: Boolean = false,
     canExploreSpaces: Boolean = true,
@@ -47,6 +51,8 @@ internal fun aHomeSpacesState(
 ) = HomeSpacesState(
     space = space,
     spaceRooms = spaceRooms.toImmutableList(),
+    selectedSpaceRoomId = selectedSpaceRoomId,
+    selectedSpaceMembers = selectedSpaceMembers?.toImmutableList(),
     seenSpaceInvites = seenSpaceInvites.toImmutableSet(),
     hideInvitesAvatar = hideInvitesAvatar,
     canExploreSpaces = canExploreSpaces,

@@ -8,4 +8,8 @@
 
 package io.element.android.features.home.impl.spaces
 
-sealed interface HomeSpacesEvents
+import io.element.android.libraries.matrix.api.core.RoomId
+
+sealed interface HomeSpacesEvents {
+    data class SelectSpace(val roomId: RoomId) : HomeSpacesEvents
+}

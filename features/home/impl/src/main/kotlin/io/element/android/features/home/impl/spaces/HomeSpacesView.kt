@@ -32,10 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,10 +57,10 @@ import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
 import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.room.RoomMember
+import io.element.android.libraries.matrix.api.room.getBestName
 import io.element.android.libraries.matrix.api.spaces.SpaceRoom
-import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.model.getAvatarData
-import io.element.android.libraries.matrix.ui.model.getBestName
 import io.element.android.libraries.ui.strings.CommonStrings
 
 @Composable
@@ -85,7 +81,7 @@ fun HomeSpacesView(
             canExploreSpaces = state.canExploreSpaces,
         )
     } else {
-        var selectedIndex by remember(state.spaceRooms) { mutableIntStateOf(0) }
+        val selectedIndex = state.spaceRooms.indexOfFirst { it.roomId == state.selectedSpaceRoomId }.takeIf { it >= 0 } ?: 0
         val selectedSpace = state.spaceRooms.getOrElse(selectedIndex) { state.spaceRooms.first() }
         LazyColumn(
             modifier = modifier,
@@ -97,7 +93,7 @@ fun HomeSpacesView(
                     spaces = state.spaceRooms,
                     selectedIndex = selectedIndex,
                     onNewCircleClick = onCreateSpaceClick,
-                    onSelectCircle = { selectedIndex = it },
+                    onSelectCircle = { state.eventSink(HomeSpacesEvents.SelectSpace(state.spaceRooms[it].roomId)) },
                 )
             }
             item {
@@ -109,28 +105,24 @@ fun HomeSpacesView(
             item {
                 CircleContactsHeader(selectedSpace = selectedSpace)
             }
-            if (selectedSpace.heroes.isNotEmpty()) {
+            val selectedSpaceMembers = state.selectedSpaceMembers
+            if (selectedSpaceMembers == null) {
+                item {
+                    CircleMessageRow(message = "Loading contacts...")
+                }
+            } else if (selectedSpaceMembers.isNotEmpty()) {
                 itemsIndexed(
-                    items = selectedSpace.heroes,
-                    key = { _, user -> user.userId.value },
-                ) { index, user ->
-                    CircleMemberRow(user = user)
-                    if (index != selectedSpace.heroes.lastIndex) {
+                    items = selectedSpaceMembers,
+                    key = { _, member -> member.userId.value },
+                ) { index, member ->
+                    CircleMemberRow(member = member)
+                    if (index != selectedSpaceMembers.lastIndex) {
                         HorizontalDivider()
                     }
                 }
             } else {
-                itemsIndexed(
-                    items = state.spaceRooms,
-                    key = { _, spaceRoom -> spaceRoom.roomId },
-                ) { index, spaceRoom ->
-                    CircleSpaceContactRow(
-                        spaceRoom = spaceRoom,
-                        onClick = { onSpaceClick(spaceRoom.roomId) },
-                    )
-                    if (index != state.spaceRooms.lastIndex) {
-                        HorizontalDivider()
-                    }
+                item {
+                    CircleMessageRow(message = "No contacts found")
                 }
             }
         }
@@ -262,7 +254,7 @@ private fun CircleHeader(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${selectedSpace.numJoinedMembers} contacts",
+            text = "${selectedSpace.numJoinedMembers} contacts",
                     style = ElementTheme.typography.fontBodySmRegular,
                     color = ElementTheme.colors.textSecondary,
                 )
@@ -355,7 +347,7 @@ private fun CircleContactsHeader(selectedSpace: SpaceRoom) {
 }
 
 @Composable
-private fun CircleMemberRow(user: MatrixUser) {
+private fun CircleMemberRow(member: RoomMember) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -364,20 +356,20 @@ private fun CircleMemberRow(user: MatrixUser) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(
-            avatarData = user.getAvatarData(AvatarSize.UserListItem),
+            avatarData = member.getAvatarData(AvatarSize.UserListItem),
             avatarType = AvatarType.User,
         )
         Spacer(modifier = Modifier.width(12.dp))
         Column {
             Text(
-                text = user.getBestName(),
+                text = member.getBestName(),
                 style = ElementTheme.typography.fontBodyMdMedium,
                 color = ElementTheme.colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = user.userId.value,
+                text = member.userId.value,
                 style = ElementTheme.typography.fontBodySmRegular,
                 color = ElementTheme.colors.textSecondary,
                 maxLines = 1,
@@ -388,39 +380,19 @@ private fun CircleMemberRow(user: MatrixUser) {
 }
 
 @Composable
-private fun CircleSpaceContactRow(
-    spaceRoom: SpaceRoom,
-    onClick: () -> Unit,
-) {
-    Row(
+private fun CircleMessageRow(message: String) {
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(ElementTheme.colors.bgCanvasDefault)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 16.dp, vertical = 24.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Avatar(
-            avatarData = spaceRoom.getAvatarData(AvatarSize.UserListItem),
-            avatarType = AvatarType.Space(),
+        Text(
+            text = message,
+            style = ElementTheme.typography.fontBodySmRegular,
+            color = ElementTheme.colors.textSecondary,
         )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column {
-            Text(
-                text = spaceRoom.displayName,
-                style = ElementTheme.typography.fontBodyMdMedium,
-                color = ElementTheme.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = spaceRoom.topic ?: spaceRoom.canonicalAlias?.value ?: "${spaceRoom.numJoinedMembers} members",
-                style = ElementTheme.typography.fontBodySmRegular,
-                color = ElementTheme.colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 
