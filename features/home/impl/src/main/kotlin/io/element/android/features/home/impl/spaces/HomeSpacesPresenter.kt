@@ -32,8 +32,8 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 @Inject
 class HomeSpacesPresenter(
@@ -51,6 +51,8 @@ class HomeSpacesPresenter(
         val selectedRoomId = selectedSpaceRoomId ?: spaceRooms.firstOrNull()?.roomId
         var selectedSpaceMembers by remember { mutableStateOf<ImmutableList<RoomMember>?>(null) }
         var pendingOpenRoomId by remember { mutableStateOf<RoomId?>(null) }
+        val knownDmRooms = remember { mutableMapOf<String, RoomId>() }
+        val pendingDmUserIds = remember { mutableSetOf<String>() }
 
         val seenSpaceInvites by remember {
             seenInvitesStore.seenRoomIds().map { it.toImmutableSet() }
@@ -72,11 +74,38 @@ class HomeSpacesPresenter(
         fun handleEvent(event: HomeSpacesEvents) {
             when (event) {
                 is HomeSpacesEvents.SelectSpace -> selectedSpaceRoomId = event.roomId
-                is HomeSpacesEvents.StartChatWithMember -> coroutineScope.launch {
-                    when (val result = client.startDM(event.userId, createIfDmDoesNotExist = true)) {
-                        is StartDMResult.Success -> pendingOpenRoomId = result.roomId
-                        StartDMResult.DmDoesNotExist -> Unit
-                        is StartDMResult.Failure -> Unit
+                is HomeSpacesEvents.StartChatWithMember -> {
+                    val userId = event.userId
+                    val userIdValue = userId.value
+                    if (userId == client.sessionId) return
+                    knownDmRooms[userIdValue]?.let {
+                        pendingOpenRoomId = it
+                        return
+                    }
+                    if (!pendingDmUserIds.add(userIdValue)) return
+
+                    coroutineScope.launch {
+                        try {
+                            when (val existingDm = client.startDM(userId, createIfDmDoesNotExist = false)) {
+                                is StartDMResult.Success -> {
+                                    knownDmRooms[userIdValue] = existingDm.roomId
+                                    pendingOpenRoomId = existingDm.roomId
+                                }
+                                StartDMResult.DmDoesNotExist -> {
+                                    when (val newDm = client.startDM(userId, createIfDmDoesNotExist = true)) {
+                                        is StartDMResult.Success -> {
+                                            knownDmRooms[userIdValue] = newDm.roomId
+                                            pendingOpenRoomId = newDm.roomId
+                                        }
+                                        StartDMResult.DmDoesNotExist -> Unit
+                                        is StartDMResult.Failure -> Unit
+                                    }
+                                }
+                                is StartDMResult.Failure -> Unit
+                            }
+                        } finally {
+                            pendingDmUserIds.remove(userIdValue)
+                        }
                     }
                 }
                 HomeSpacesEvents.ClearPendingOpenRoom -> pendingOpenRoomId = null
