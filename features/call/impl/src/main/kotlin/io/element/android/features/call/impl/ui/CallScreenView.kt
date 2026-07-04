@@ -169,10 +169,68 @@ body {
 }
 
 .inRoom {
+  position: relative !important;
   background:
     linear-gradient(180deg, rgba(25, 25, 25, 0.96) 0, rgba(25, 25, 25, 0.96) 88px, rgba(25, 25, 25, 0) 122px),
     linear-gradient(180deg, #a8adb6 0%, #587f9d 36%, #00607d 100%) !important;
   overflow: hidden !important;
+}
+
+.silent-encryption-stream {
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 34% !important;
+  z-index: 5 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  pointer-events: none !important;
+  opacity: 0.52 !important;
+  transform: translateY(-50%) !important;
+  overflow: hidden !important;
+  color: rgba(255, 255, 255, 0.66) !important;
+  font: 500 30px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  letter-spacing: 0 !important;
+  white-space: nowrap !important;
+  text-shadow: 0 0 18px rgba(255, 255, 255, 0.22) !important;
+  mix-blend-mode: screen !important;
+}
+
+.silent-encryption-stream span {
+  display: block !important;
+  min-width: 210% !important;
+  animation: silentEncryptionWave 9s ease-in-out infinite alternate !important;
+}
+
+.silent-encryption-stream span:nth-child(2) {
+  animation-duration: 11s !important;
+  animation-delay: -2s !important;
+  opacity: 0.72 !important;
+}
+
+.silent-encryption-stream span:nth-child(3) {
+  animation-duration: 10s !important;
+  animation-delay: -4s !important;
+  opacity: 0.82 !important;
+}
+
+@keyframes silentEncryptionWave {
+  0% {
+    transform: translateX(-4%) translateY(0);
+    filter: blur(0.6px);
+    opacity: 0.36;
+  }
+  42% {
+    transform: translateX(-16%) translateY(-5px);
+    filter: blur(0);
+    opacity: 0.78;
+  }
+  100% {
+    transform: translateX(-30%) translateY(4px);
+    filter: blur(1px);
+    opacity: 0.42;
+  }
 }
 
 .header {
@@ -211,7 +269,7 @@ body {
 }
 
 .roomHeaderInfo::before {
-  content: "Connecting";
+  content: attr(data-silent-call-status);
   color: rgba(255, 255, 255, 0.82);
   font: 400 14px/18px system-ui, sans-serif;
 }
@@ -256,8 +314,8 @@ body {
   min-height: calc(env(safe-area-inset-bottom) + 74px) !important;
   padding: 12px 16px calc(env(safe-area-inset-bottom) + 10px) !important;
   border-radius: 6px 6px 0 0 !important;
-  background: #06131c !important;
-  box-shadow: 0 -10px 20px rgba(0, 0, 0, 0.22) !important;
+  background: linear-gradient(180deg, #1555e0 0%, #0d3fb4 100%) !important;
+  box-shadow: 0 -10px 24px rgba(21, 85, 224, 0.34) !important;
 }
 
 [data-testid="footer-container"] .settingsLogoContainer,
@@ -286,8 +344,8 @@ body {
   border-radius: 999px !important;
   padding: 0 !important;
   color: #fff !important;
-  background: rgba(255, 255, 255, 0.13) !important;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18) !important;
+  background: rgba(30, 30, 30, 0.24) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26) !important;
 }
 
 [data-testid="footer-container"] button svg {
@@ -296,7 +354,7 @@ body {
 }
 
 [data-testid="footer-container"] button[data-kind="primary"] {
-  background: rgba(255, 255, 255, 0.16) !important;
+  background: rgba(30, 30, 30, 0.28) !important;
 }
 
 [data-testid="incall_leave"] {
@@ -322,8 +380,15 @@ body {
 }
 """
 
+private const val SILENT_ENCRYPTION_STREAM_HTML = """
+<span>#10&#36;&amp;0U0101A?! 11111E&#36;1U100111 0 @UE11 0101#</span>
+<span>%C EEU1!%0!? *&#36;C&#36;A 1 0000&#36;!1!A#10*#?!U0&#36;</span>
+<span>0111%:*!1%A&amp;E# 1#0L^#11#:C1?0:0 0@0*?0U0 &#36;10</span>
+"""
+
 private fun WebView.injectSilentCallUi() {
     val css = JSONObject.quote(SILENT_CALL_UI_CSS)
+    val streamHtml = JSONObject.quote(SILENT_ENCRYPTION_STREAM_HTML)
     evaluateJavascript(
         """
             (function() {
@@ -337,6 +402,31 @@ private fun WebView.injectSilentCallUi() {
                     if (style.textContent !== $css) {
                         style.textContent = $css;
                     }
+                    let stream = document.getElementById('silent-encryption-stream');
+                    if (!stream) {
+                        stream = document.createElement('div');
+                        stream.id = 'silent-encryption-stream';
+                        stream.className = 'silent-encryption-stream';
+                        stream.setAttribute('aria-hidden', 'true');
+                        stream.innerHTML = $streamHtml;
+                    }
+                    const callRoot = document.querySelector('.inRoom') || document.body;
+                    if (stream.parentElement !== callRoot) {
+                        callRoot.appendChild(stream);
+                    }
+                    const headerInfo = document.querySelector('.roomHeaderInfo');
+                    if (headerInfo) {
+                        const text = (document.body && document.body.innerText || '').toLowerCase();
+                        const mediaConnected = Array.from(document.querySelectorAll('video, audio')).some(function(media) {
+                            return media.srcObject || media.readyState >= 2;
+                        });
+                        const status = mediaConnected
+                            ? 'Connected'
+                            : text.includes('waiting') || text.includes('invite') || text.includes('join')
+                                ? 'Waiting...'
+                                : 'Connecting...';
+                        headerInfo.setAttribute('data-silent-call-status', status);
+                    }
                     document.documentElement.classList.add('silent-call-ui');
                     document.body && document.body.classList.add('silent-call-ui-body');
                 };
@@ -344,6 +434,9 @@ private fun WebView.injectSilentCallUi() {
                 if (!window.__silentCallUiObserver) {
                     window.__silentCallUiObserver = new MutationObserver(apply);
                     window.__silentCallUiObserver.observe(document.documentElement, { childList: true, subtree: true });
+                }
+                if (!window.__silentCallUiStatusTimer) {
+                    window.__silentCallUiStatusTimer = setInterval(apply, 1000);
                 }
                 setTimeout(apply, 250);
                 setTimeout(apply, 1000);
