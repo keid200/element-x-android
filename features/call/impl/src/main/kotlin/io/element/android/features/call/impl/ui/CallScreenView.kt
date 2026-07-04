@@ -180,13 +180,13 @@ body {
   position: fixed !important;
   left: 0 !important;
   right: 0 !important;
-  top: 70% !important;
+  top: 62% !important;
   z-index: 5 !important;
-  display: flex !important;
+  display: none !important;
   flex-direction: column !important;
   gap: 4px !important;
   pointer-events: none !important;
-  opacity: 0.26 !important;
+  opacity: 0.3 !important;
   transform: translateY(-50%) !important;
   overflow: hidden !important;
   color: rgba(255, 255, 255, 0.56) !important;
@@ -195,6 +195,10 @@ body {
   white-space: nowrap !important;
   text-shadow: 0 0 10px rgba(255, 255, 255, 0.18) !important;
   mix-blend-mode: screen !important;
+}
+
+.silent-call-connected .silent-encryption-stream {
+  display: flex !important;
 }
 
 .silent-encryption-stream span {
@@ -240,41 +244,25 @@ body {
   box-shadow: 0 10px 18px rgba(0, 0, 0, 0.24) !important;
 }
 
-.silent-call-quality,
-.silent-call-secure,
 .silent-call-timer {
   position: fixed !important;
   top: calc(env(safe-area-inset-top) + 10px) !important;
   z-index: 100001 !important;
-  color: #7ed957 !important;
   font: 700 11px/16px system-ui, sans-serif !important;
   letter-spacing: 0 !important;
   pointer-events: none !important;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.36) !important;
 }
 
-.silent-call-quality {
-  left: 12px !important;
-}
-
-.silent-call-secure {
-  left: 50% !important;
-  transform: translateX(-50%) !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 4px !important;
-}
-
-.silent-call-secure::before {
-  content: "\1F512";
-  font-size: 10px !important;
-  line-height: 1 !important;
-}
-
 .silent-call-timer {
   right: 12px !important;
   color: rgba(255, 255, 255, 0.78) !important;
   font-weight: 700 !important;
+  display: none !important;
+}
+
+.silent-call-connected .silent-call-timer {
+  display: block !important;
 }
 
 .header .leftNav,
@@ -430,6 +418,8 @@ private fun WebView.injectSilentCallUi() {
         """
             (function() {
                 const apply = function() {
+                    try {
+                    if (!document.head || !document.body) return;
                     let style = document.getElementById('silent-call-ui');
                     if (!style) {
                         style = document.createElement('style');
@@ -439,70 +429,68 @@ private fun WebView.injectSilentCallUi() {
                     if (style.textContent !== $css) {
                         style.textContent = $css;
                     }
-                    let stream = document.getElementById('silent-encryption-stream');
-                    if (!stream) {
-                        stream = document.createElement('div');
-                        stream.id = 'silent-encryption-stream';
-                        stream.className = 'silent-encryption-stream';
-                        stream.setAttribute('aria-hidden', 'true');
-                        stream.innerHTML = $streamHtml;
-                    }
                     const callRoot = document.querySelector('.inRoom') || document.body;
-                    if (stream.parentElement !== callRoot) {
-                        callRoot.appendChild(stream);
+                    if (!callRoot) return;
+                    const mediaConnected = Array.from(document.querySelectorAll('video, audio')).some(function(media) {
+                        return media.srcObject || media.readyState >= 2;
+                    });
+                    document.documentElement.classList.toggle('silent-call-connected', mediaConnected);
+                    if (document.body) {
+                        document.body.classList.toggle('silent-call-connected', mediaConnected);
                     }
-                    let quality = document.getElementById('silent-call-quality');
-                    if (!quality) {
-                        quality = document.createElement('div');
-                        quality.id = 'silent-call-quality';
-                        quality.className = 'silent-call-quality';
-                        quality.setAttribute('aria-hidden', 'true');
-                        quality.textContent = 'Good';
-                        callRoot.appendChild(quality);
+
+                    const oldQuality = document.getElementById('silent-call-quality');
+                    oldQuality && oldQuality.remove();
+                    const oldSecure = document.getElementById('silent-call-secure');
+                    oldSecure && oldSecure.remove();
+
+                    let stream = document.getElementById('silent-encryption-stream');
+                    if (mediaConnected) {
+                        if (!stream) {
+                            stream = document.createElement('div');
+                            stream.id = 'silent-encryption-stream';
+                            stream.className = 'silent-encryption-stream';
+                            stream.setAttribute('aria-hidden', 'true');
+                            stream.innerHTML = $streamHtml;
+                        }
+                        if (stream.parentElement !== callRoot) {
+                            callRoot.appendChild(stream);
+                        }
+                    } else if (stream) {
+                        stream.remove();
                     }
-                    let secure = document.getElementById('silent-call-secure');
-                    if (!secure) {
-                        secure = document.createElement('div');
-                        secure.id = 'silent-call-secure';
-                        secure.className = 'silent-call-secure';
-                        secure.setAttribute('aria-hidden', 'true');
-                        secure.textContent = 'Secure Call';
-                        callRoot.appendChild(secure);
-                    }
+
                     let timer = document.getElementById('silent-call-timer');
-                    if (!timer) {
-                        timer = document.createElement('div');
-                        timer.id = 'silent-call-timer';
-                        timer.className = 'silent-call-timer';
-                        timer.setAttribute('aria-hidden', 'true');
-                        timer.dataset.startedAt = String(Date.now());
-                        callRoot.appendChild(timer);
+                    if (mediaConnected) {
+                        if (!timer) {
+                            timer = document.createElement('div');
+                            timer.id = 'silent-call-timer';
+                            timer.className = 'silent-call-timer';
+                            timer.setAttribute('aria-hidden', 'true');
+                            timer.dataset.startedAt = String(Date.now());
+                            callRoot.appendChild(timer);
+                        }
+                        const elapsed = Math.max(0, Math.floor((Date.now() - Number(timer.dataset.startedAt || Date.now())) / 1000));
+                        const minutes = String(Math.floor(elapsed / 60)).padStart(2, '0');
+                        const seconds = String(elapsed % 60).padStart(2, '0');
+                        timer.textContent = minutes + ':' + seconds;
+                    } else if (timer) {
+                        timer.remove();
                     }
-                    const elapsed = Math.max(0, Math.floor((Date.now() - Number(timer.dataset.startedAt || Date.now())) / 1000));
-                    const minutes = String(Math.floor(elapsed / 60)).padStart(2, '0');
-                    const seconds = String(elapsed % 60).padStart(2, '0');
-                    timer.textContent = minutes + ':' + seconds;
+
                     const headerInfo = document.querySelector('.roomHeaderInfo');
                     if (headerInfo) {
                         const text = (document.body && document.body.innerText || '').toLowerCase();
-                        const mediaConnected = Array.from(document.querySelectorAll('video, audio')).some(function(media) {
-                            return media.srcObject || media.readyState >= 2;
-                        });
-                        const status = mediaConnected
-                            ? 'Connected'
-                            : text.includes('waiting') || text.includes('invite') || text.includes('join')
-                                ? 'Waiting...'
-                                : 'Connecting...';
+                        const status = mediaConnected ? 'Connected' : text.includes('waiting') || text.includes('invite') || text.includes('join') ? 'Waiting...' : 'Connecting...';
                         headerInfo.setAttribute('data-silent-call-status', status);
                     }
                     document.documentElement.classList.add('silent-call-ui');
                     document.body && document.body.classList.add('silent-call-ui-body');
+                    } catch (error) {
+                        console.warn('Silent call UI skipped', error);
+                    }
                 };
                 apply();
-                if (!window.__silentCallUiObserver) {
-                    window.__silentCallUiObserver = new MutationObserver(apply);
-                    window.__silentCallUiObserver.observe(document.documentElement, { childList: true, subtree: true });
-                }
                 if (!window.__silentCallUiStatusTimer) {
                     window.__silentCallUiStatusTimer = setInterval(apply, 1000);
                 }
