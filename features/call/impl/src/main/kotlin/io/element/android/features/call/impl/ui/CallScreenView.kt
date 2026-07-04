@@ -187,15 +187,16 @@ body {
   align-items: center !important;
   gap: 4px !important;
   pointer-events: none !important;
-  opacity: 0.28 !important;
+  opacity: 0.48 !important;
   transform: translate(-50%, -50%) !important;
   overflow: hidden !important;
-  color: rgba(255, 255, 255, 0.56) !important;
+  color: rgba(21, 85, 224, 0.72) !important;
   font: 600 11px/1.15 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
   letter-spacing: 0 !important;
   white-space: nowrap !important;
-  text-shadow: 0 0 10px rgba(255, 255, 255, 0.18) !important;
-  mix-blend-mode: screen !important;
+  text-shadow:
+    0 0 8px rgba(255, 255, 255, 0.7),
+    0 1px 2px rgba(6, 42, 58, 0.28) !important;
 }
 
 .silent-call-connected .silent-encryption-stream {
