@@ -178,16 +178,17 @@ body {
 
 .silent-encryption-stream {
   position: fixed !important;
-  left: 0 !important;
-  right: 0 !important;
-  top: 62% !important;
+  left: 50% !important;
+  top: 61% !important;
+  width: 100% !important;
   z-index: 5 !important;
   display: none !important;
   flex-direction: column !important;
+  align-items: center !important;
   gap: 4px !important;
   pointer-events: none !important;
-  opacity: 0.3 !important;
-  transform: translateY(-50%) !important;
+  opacity: 0.28 !important;
+  transform: translate(-50%, -50%) !important;
   overflow: hidden !important;
   color: rgba(255, 255, 255, 0.56) !important;
   font: 600 11px/1.15 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
@@ -203,8 +204,9 @@ body {
 
 .silent-encryption-stream span {
   display: block !important;
-  min-width: 210% !important;
-  animation: silentEncryptionWave 9s ease-in-out infinite alternate !important;
+  width: 100% !important;
+  text-align: center !important;
+  animation: silentEncryptionWave 8s ease-in-out infinite alternate !important;
 }
 
 .silent-encryption-stream span:nth-child(2) {
@@ -221,17 +223,17 @@ body {
 
 @keyframes silentEncryptionWave {
   0% {
-    transform: translateX(-4%) translateY(0);
+    transform: translateX(-2%) translateY(0);
     filter: blur(0.6px);
     opacity: 0.36;
   }
   42% {
-    transform: translateX(-16%) translateY(-5px);
+    transform: translateX(2%) translateY(-3px);
     filter: blur(0);
     opacity: 0.78;
   }
   100% {
-    transform: translateX(-30%) translateY(4px);
+    transform: translateX(-1%) translateY(3px);
     filter: blur(1px);
     opacity: 0.42;
   }
