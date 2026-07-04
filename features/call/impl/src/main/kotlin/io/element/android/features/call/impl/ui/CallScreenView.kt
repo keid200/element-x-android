@@ -180,20 +180,20 @@ body {
   position: fixed !important;
   left: 0 !important;
   right: 0 !important;
-  top: 34% !important;
+  top: 70% !important;
   z-index: 5 !important;
   display: flex !important;
   flex-direction: column !important;
-  gap: 12px !important;
+  gap: 4px !important;
   pointer-events: none !important;
-  opacity: 0.52 !important;
+  opacity: 0.26 !important;
   transform: translateY(-50%) !important;
   overflow: hidden !important;
-  color: rgba(255, 255, 255, 0.66) !important;
-  font: 500 30px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  color: rgba(255, 255, 255, 0.56) !important;
+  font: 600 11px/1.15 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
   letter-spacing: 0 !important;
   white-space: nowrap !important;
-  text-shadow: 0 0 18px rgba(255, 255, 255, 0.22) !important;
+  text-shadow: 0 0 10px rgba(255, 255, 255, 0.18) !important;
   mix-blend-mode: screen !important;
 }
 
@@ -235,9 +235,46 @@ body {
 
 .header {
   min-height: calc(env(safe-area-inset-top) + 82px) !important;
-  padding: env(safe-area-inset-top) 48px 8px !important;
+  padding: calc(env(safe-area-inset-top) + 8px) 58px 8px !important;
   background: rgba(25, 25, 25, 0.96) !important;
   box-shadow: 0 10px 18px rgba(0, 0, 0, 0.24) !important;
+}
+
+.silent-call-quality,
+.silent-call-secure,
+.silent-call-timer {
+  position: fixed !important;
+  top: calc(env(safe-area-inset-top) + 10px) !important;
+  z-index: 100001 !important;
+  color: #7ed957 !important;
+  font: 700 11px/16px system-ui, sans-serif !important;
+  letter-spacing: 0 !important;
+  pointer-events: none !important;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.36) !important;
+}
+
+.silent-call-quality {
+  left: 12px !important;
+}
+
+.silent-call-secure {
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+.silent-call-secure::before {
+  content: "\1F512";
+  font-size: 10px !important;
+  line-height: 1 !important;
+}
+
+.silent-call-timer {
+  right: 12px !important;
+  color: rgba(255, 255, 255, 0.78) !important;
+  font-weight: 700 !important;
 }
 
 .header .leftNav,
@@ -414,6 +451,37 @@ private fun WebView.injectSilentCallUi() {
                     if (stream.parentElement !== callRoot) {
                         callRoot.appendChild(stream);
                     }
+                    let quality = document.getElementById('silent-call-quality');
+                    if (!quality) {
+                        quality = document.createElement('div');
+                        quality.id = 'silent-call-quality';
+                        quality.className = 'silent-call-quality';
+                        quality.setAttribute('aria-hidden', 'true');
+                        quality.textContent = 'Good';
+                        callRoot.appendChild(quality);
+                    }
+                    let secure = document.getElementById('silent-call-secure');
+                    if (!secure) {
+                        secure = document.createElement('div');
+                        secure.id = 'silent-call-secure';
+                        secure.className = 'silent-call-secure';
+                        secure.setAttribute('aria-hidden', 'true');
+                        secure.textContent = 'Secure Call';
+                        callRoot.appendChild(secure);
+                    }
+                    let timer = document.getElementById('silent-call-timer');
+                    if (!timer) {
+                        timer = document.createElement('div');
+                        timer.id = 'silent-call-timer';
+                        timer.className = 'silent-call-timer';
+                        timer.setAttribute('aria-hidden', 'true');
+                        timer.dataset.startedAt = String(Date.now());
+                        callRoot.appendChild(timer);
+                    }
+                    const elapsed = Math.max(0, Math.floor((Date.now() - Number(timer.dataset.startedAt || Date.now())) / 1000));
+                    const minutes = String(Math.floor(elapsed / 60)).padStart(2, '0');
+                    const seconds = String(elapsed % 60).padStart(2, '0');
+                    timer.textContent = minutes + ':' + seconds;
                     const headerInfo = document.querySelector('.roomHeaderInfo');
                     if (headerInfo) {
                         const text = (document.body && document.body.innerText || '').toLowerCase();
