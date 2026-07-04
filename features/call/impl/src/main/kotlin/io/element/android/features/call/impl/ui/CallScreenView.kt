@@ -246,27 +246,6 @@ body {
   box-shadow: 0 10px 18px rgba(0, 0, 0, 0.24) !important;
 }
 
-.silent-call-timer {
-  position: fixed !important;
-  top: calc(env(safe-area-inset-top) + 10px) !important;
-  z-index: 100001 !important;
-  font: 700 11px/16px system-ui, sans-serif !important;
-  letter-spacing: 0 !important;
-  pointer-events: none !important;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.36) !important;
-}
-
-.silent-call-timer {
-  right: 12px !important;
-  color: rgba(255, 255, 255, 0.78) !important;
-  font-weight: 700 !important;
-  display: none !important;
-}
-
-.silent-call-connected .silent-call-timer {
-  display: block !important;
-}
-
 .header .leftNav,
 .header .rightNav {
   height: auto !important;
@@ -436,9 +415,14 @@ private fun WebView.injectSilentCallUi() {
                     const mediaConnected = Array.from(document.querySelectorAll('video, audio')).some(function(media) {
                         return media.srcObject || media.readyState >= 2;
                     });
-                    document.documentElement.classList.toggle('silent-call-connected', mediaConnected);
+                    const pageText = (document.body && document.body.innerText || '').toLowerCase();
+                    const hasFooterControls = Boolean(document.querySelector('[data-testid="footer-container"] button'));
+                    const looksPending = /\b(connecting|waiting|ringing|calling|invite|invited|accept)\b|join call|join now/.test(pageText);
+                    const callConnected = mediaConnected || (hasFooterControls && !looksPending);
+
+                    document.documentElement.classList.toggle('silent-call-connected', callConnected);
                     if (document.body) {
-                        document.body.classList.toggle('silent-call-connected', mediaConnected);
+                        document.body.classList.toggle('silent-call-connected', callConnected);
                     }
 
                     const oldQuality = document.getElementById('silent-call-quality');
@@ -447,7 +431,7 @@ private fun WebView.injectSilentCallUi() {
                     oldSecure && oldSecure.remove();
 
                     let stream = document.getElementById('silent-encryption-stream');
-                    if (mediaConnected) {
+                    if (callConnected) {
                         if (!stream) {
                             stream = document.createElement('div');
                             stream.id = 'silent-encryption-stream';
@@ -462,28 +446,12 @@ private fun WebView.injectSilentCallUi() {
                         stream.remove();
                     }
 
-                    let timer = document.getElementById('silent-call-timer');
-                    if (mediaConnected) {
-                        if (!timer) {
-                            timer = document.createElement('div');
-                            timer.id = 'silent-call-timer';
-                            timer.className = 'silent-call-timer';
-                            timer.setAttribute('aria-hidden', 'true');
-                            timer.dataset.startedAt = String(Date.now());
-                            callRoot.appendChild(timer);
-                        }
-                        const elapsed = Math.max(0, Math.floor((Date.now() - Number(timer.dataset.startedAt || Date.now())) / 1000));
-                        const minutes = String(Math.floor(elapsed / 60)).padStart(2, '0');
-                        const seconds = String(elapsed % 60).padStart(2, '0');
-                        timer.textContent = minutes + ':' + seconds;
-                    } else if (timer) {
-                        timer.remove();
-                    }
+                    const timer = document.getElementById('silent-call-timer');
+                    timer && timer.remove();
 
                     const headerInfo = document.querySelector('.roomHeaderInfo');
                     if (headerInfo) {
-                        const text = (document.body && document.body.innerText || '').toLowerCase();
-                        const status = mediaConnected ? 'Connected' : text.includes('waiting') || text.includes('invite') || text.includes('join') ? 'Waiting...' : 'Connecting...';
+                        const status = callConnected ? 'Connected' : /\b(waiting|invite|invited)\b|join call|join now/.test(pageText) ? 'Waiting...' : 'Connecting...';
                         headerInfo.setAttribute('data-silent-call-status', status);
                     }
                     document.documentElement.classList.add('silent-call-ui');
