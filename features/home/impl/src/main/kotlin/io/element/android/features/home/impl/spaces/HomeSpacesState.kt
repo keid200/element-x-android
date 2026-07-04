@@ -19,6 +19,7 @@ data class HomeSpacesState(
     val spaceRooms: ImmutableList<SpaceRoom>,
     val selectedSpaceRoomId: RoomId?,
     val selectedSpaceMembers: ImmutableList<RoomMember>?,
+    val pendingOpenRoomId: RoomId?,
     val seenSpaceInvites: ImmutableSet<RoomId>,
     val hideInvitesAvatar: Boolean,
     val canExploreSpaces: Boolean,

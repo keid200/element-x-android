@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,10 +70,17 @@ fun HomeSpacesView(
     lazyListState: LazyListState,
     contentPadding: PaddingValues,
     onSpaceClick: (RoomId) -> Unit,
+    onRoomClick: (RoomId) -> Unit,
     onCreateSpaceClick: () -> Unit,
     onExploreClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    LaunchedEffect(state.pendingOpenRoomId) {
+        state.pendingOpenRoomId?.let { roomId ->
+            onRoomClick(roomId)
+            state.eventSink(HomeSpacesEvents.ClearPendingOpenRoom)
+        }
+    }
     if (state.spaceRooms.isEmpty()) {
         EmptySpaceHomeView(
             modifier = modifier.padding(contentPadding),
@@ -103,7 +111,7 @@ fun HomeSpacesView(
                 )
             }
             item {
-                CircleContactsHeader(selectedSpace = selectedSpace)
+                CircleContactsHeader()
             }
             val selectedSpaceMembers = state.selectedSpaceMembers
             if (selectedSpaceMembers == null) {
@@ -115,7 +123,10 @@ fun HomeSpacesView(
                     items = selectedSpaceMembers,
                     key = { _, member -> member.userId.value },
                 ) { index, member ->
-                    CircleMemberRow(member = member)
+                    CircleMemberRow(
+                        member = member,
+                        onClick = { state.eventSink(HomeSpacesEvents.StartChatWithMember(member.userId)) },
+                    )
                     if (index != selectedSpaceMembers.lastIndex) {
                         HorizontalDivider()
                     }
@@ -254,7 +265,7 @@ private fun CircleHeader(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-            text = "${selectedSpace.numJoinedMembers} contacts",
+                    text = "${selectedSpace.numJoinedMembers} contacts",
                     style = ElementTheme.typography.fontBodySmRegular,
                     color = ElementTheme.colors.textSecondary,
                 )
@@ -277,7 +288,7 @@ private fun CircleHeader(
 }
 
 @Composable
-private fun CircleContactsHeader(selectedSpace: SpaceRoom) {
+private fun CircleContactsHeader() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -289,31 +300,10 @@ private fun CircleContactsHeader(selectedSpace: SpaceRoom) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                modifier = Modifier.weight(1f),
                 text = "Contacts",
                 style = ElementTheme.typography.fontBodyMdMedium,
                 color = Color(0xFF1555E0),
             )
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .border(1.dp, Color(0xFF1555E0), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = CompoundIcons.UserAdd(),
-                        contentDescription = null,
-                        tint = Color(0xFF1555E0),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Add Contact",
-                        style = ElementTheme.typography.fontBodySmMedium,
-                        color = Color(0xFF1555E0),
-                    )
-                }
-            }
         }
         Spacer(modifier = Modifier.height(12.dp))
         Box(
@@ -347,11 +337,15 @@ private fun CircleContactsHeader(selectedSpace: SpaceRoom) {
 }
 
 @Composable
-private fun CircleMemberRow(member: RoomMember) {
+private fun CircleMemberRow(
+    member: RoomMember,
+    onClick: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(ElementTheme.colors.bgCanvasDefault)
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -455,6 +449,7 @@ internal fun HomeSpacesViewPreview(
         state = state,
         lazyListState = rememberLazyListState(),
         onSpaceClick = {},
+        onRoomClick = {},
         onCreateSpaceClick = {},
         onExploreClick = {},
         contentPadding = PaddingValues(bottom = 112.dp),

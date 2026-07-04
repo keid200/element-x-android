@@ -14,6 +14,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Inject
 import io.element.android.features.invite.api.SeenInvitesStore
@@ -22,13 +23,16 @@ import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomMembersState
+import io.element.android.libraries.matrix.api.room.StartDMResult
 import io.element.android.libraries.matrix.api.room.joinedRoomMembers
+import io.element.android.libraries.matrix.api.room.startDM
 import io.element.android.libraries.matrix.ui.safety.rememberHideInvitesAvatar
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 
 @Inject
@@ -38,6 +42,7 @@ class HomeSpacesPresenter(
 ) : Presenter<HomeSpacesState> {
     @Composable
     override fun present(): HomeSpacesState {
+        val coroutineScope = rememberCoroutineScope()
         val hideInvitesAvatar by client.rememberHideInvitesAvatar()
         val spaceRooms by remember {
             client.spaceService.topLevelSpacesFlow.map { it.toImmutableList() }
@@ -45,6 +50,7 @@ class HomeSpacesPresenter(
         var selectedSpaceRoomId by remember { mutableStateOf<RoomId?>(null) }
         val selectedRoomId = selectedSpaceRoomId ?: spaceRooms.firstOrNull()?.roomId
         var selectedSpaceMembers by remember { mutableStateOf<ImmutableList<RoomMember>?>(null) }
+        var pendingOpenRoomId by remember { mutableStateOf<RoomId?>(null) }
 
         val seenSpaceInvites by remember {
             seenInvitesStore.seenRoomIds().map { it.toImmutableSet() }
@@ -66,6 +72,14 @@ class HomeSpacesPresenter(
         fun handleEvent(event: HomeSpacesEvents) {
             when (event) {
                 is HomeSpacesEvents.SelectSpace -> selectedSpaceRoomId = event.roomId
+                is HomeSpacesEvents.StartChatWithMember -> coroutineScope.launch {
+                    when (val result = client.startDM(event.userId, createIfDmDoesNotExist = true)) {
+                        is StartDMResult.Success -> pendingOpenRoomId = result.roomId
+                        StartDMResult.DmDoesNotExist -> Unit
+                        is StartDMResult.Failure -> Unit
+                    }
+                }
+                HomeSpacesEvents.ClearPendingOpenRoom -> pendingOpenRoomId = null
             }
         }
 
@@ -74,6 +88,7 @@ class HomeSpacesPresenter(
             spaceRooms = spaceRooms,
             selectedSpaceRoomId = selectedRoomId,
             selectedSpaceMembers = selectedSpaceMembers,
+            pendingOpenRoomId = pendingOpenRoomId,
             seenSpaceInvites = seenSpaceInvites,
             hideInvitesAvatar = hideInvitesAvatar,
             // TODO enable once we can link to the screen to explore public spaces

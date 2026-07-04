@@ -9,7 +9,10 @@
 package io.element.android.features.home.impl.spaces
 
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.UserId
 
 sealed interface HomeSpacesEvents {
     data class SelectSpace(val roomId: RoomId) : HomeSpacesEvents
+    data class StartChatWithMember(val userId: UserId) : HomeSpacesEvents
+    data object ClearPendingOpenRoom : HomeSpacesEvents
 }

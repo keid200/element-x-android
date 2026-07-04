@@ -278,6 +278,7 @@ private fun HomeScaffold(
                         onSpaceClick = { spaceId ->
                             onRoomClick(spaceId)
                         },
+                        onRoomClick = onRoomClick,
                         onCreateSpaceClick = onCreateSpaceClick,
                         // TODO use actual callbacks for this
                         onExploreClick = {},
