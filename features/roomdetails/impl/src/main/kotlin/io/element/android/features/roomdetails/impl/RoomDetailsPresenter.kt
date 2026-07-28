@@ -38,6 +38,7 @@ import io.element.android.libraries.designsystem.utils.snackbar.LocalSnackbarDis
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.designsystem.utils.snackbar.collectSnackbarMessageAsState
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.MatrixPresenceState
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
 import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
@@ -61,6 +62,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 @AssistedInject
 class RoomDetailsPresenter(
@@ -120,6 +123,7 @@ class RoomDetailsPresenter(
         val dmMember by room.getDirectRoomMember(membersState)
         val roomMemberDetailsPresenter = roomMemberDetailsPresenter(dmMember?.userId)
         val roomType = getRoomType(dmMember)
+        val dmPresence by dmPresenceState(dmMember?.userId)
         val roomCallState = roomCallStatePresenter.present()
         val joinedMemberCount by remember { derivedStateOf { roomInfo.joinedMembersCount } }
 
@@ -197,6 +201,7 @@ class RoomDetailsPresenter(
             canEdit = roomType == RoomDetailsType.Room && permissions.editDetailsPermissions.hasAny,
             roomCallState = roomCallState,
             roomType = roomType,
+            dmPresence = dmPresence,
             dmOtherMemberDetailsState = dmOtherMemberDetailsState,
             leaveRoomState = leaveRoomState,
             roomNotificationSettings = roomNotificationSettingsState.roomNotificationSettings(),
@@ -261,6 +266,28 @@ class RoomDetailsPresenter(
         notificationSettingsService.notificationSettingsChangeFlow.onEach {
             room.updateRoomNotificationSettings()
         }.launchIn(this)
+    }
+
+    @Composable
+    private fun dmPresenceState(userId: UserId?): State<DmPresence> {
+        return produceState<DmPresence>(DmPresence.Unknown, userId) {
+            if (userId == null) return@produceState
+            value = fetchDmPresence(userId)
+        }
+    }
+
+    private suspend fun fetchDmPresence(userId: UserId): DmPresence {
+        return client.getPresence(userId)
+            .map { presence ->
+                Timber.d("Room details DM presence for $userId: presence=${presence.presence} lastActiveAgo=${presence.lastActiveAgoMs}")
+                when {
+                    presence.presence == MatrixPresenceState.ONLINE -> DmPresence.Online
+                    presence.lastActiveAgoMs != null -> DmPresence.LastSeen(presence.lastActiveAgoMs ?: 0L)
+                    else -> DmPresence.Unknown
+                }
+            }
+            .onFailure { Timber.w(it, "Failed to fetch room details DM presence for $userId") }
+            .getOrDefault(DmPresence.Unknown)
     }
 
     private fun CoroutineScope.setFavorite(isFavorite: Boolean) = launch {

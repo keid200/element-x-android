@@ -55,6 +55,21 @@
   <string name="screen_room_encrypted_history_banner_unverified">"Message history is unavailable in this room. Verify this device to see your message history."</string>
   <string name="screen_room_invite_again_alert_message">"Would you like to invite them back?"</string>
   <string name="screen_room_invite_again_alert_title">"You are alone in this chat"</string>
+  <string name="screen_room_dm_presence_last_seen_just_now">"Last seen just now"</string>
+  <plurals name="screen_room_dm_presence_last_seen_days">
+    <item quantity="one">"Last seen %1$d day ago"</item>
+    <item quantity="other">"Last seen %1$d days ago"</item>
+  </plurals>
+  <plurals name="screen_room_dm_presence_last_seen_hours">
+    <item quantity="one">"Last seen %1$d hour ago"</item>
+    <item quantity="other">"Last seen %1$d hours ago"</item>
+  </plurals>
+  <plurals name="screen_room_dm_presence_last_seen_minutes">
+    <item quantity="one">"Last seen %1$d minute ago"</item>
+    <item quantity="other">"Last seen %1$d minutes ago"</item>
+  </plurals>
+  <string name="screen_room_dm_presence_online">"Online"</string>
+  <string name="screen_room_screenshot_notification">"%1$s took a screenshot of this conversation."</string>
   <string name="screen_room_mentions_at_room_subtitle">"Notify the whole room"</string>
   <string name="screen_room_mentions_at_room_title">"Everyone"</string>
   <string name="screen_room_retry_send_menu_send_again_action">"Send again"</string>

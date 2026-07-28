@@ -64,19 +64,16 @@ class StartChatViewTest : RobolectricTest() {
 
     @Config(qualifiers = "h1024dp")
     @Test
-    fun `clicking on Invite people invokes the expected callback`() = runAndroidComposeUiTest {
+    fun `invite friends is not displayed`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<StartChatEvents>(expectEvents = false)
-        ensureCalledOnce {
-            setStartChatView(
-                aCreateRoomRootState(
-                    applicationName = "test",
-                    eventSink = eventsRecorder,
-                ),
-                onInviteFriendsClick = it
-            )
-            val text = activity!!.getString(CommonStrings.action_invite_friends_to_app, "test")
-            onNodeWithText(text).performClick()
-        }
+        setStartChatView(
+            aCreateRoomRootState(
+                applicationName = "test",
+                eventSink = eventsRecorder,
+            ),
+        )
+        val text = activity!!.getString(CommonStrings.action_invite_friends_to_app, "test")
+        onNodeWithText(text).assertDoesNotExist()
     }
 
     @Config(qualifiers = "h1024dp")
@@ -101,17 +98,15 @@ class StartChatViewTest : RobolectricTest() {
 
     @Config(qualifiers = "h1024dp")
     @Test
-    fun `clicking on Join room by address invokes the expected callback`() = runAndroidComposeUiTest {
+    fun `join room by address is not displayed`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<StartChatEvents>(expectEvents = false)
-        ensureCalledOnce {
-            setStartChatView(
-                aCreateRoomRootState(
-                    eventSink = eventsRecorder,
-                ),
-                onJoinRoomByAddressClick = it
-            )
-            clickOn(R.string.screen_start_chat_join_room_by_address_action)
-        }
+        setStartChatView(
+            aCreateRoomRootState(
+                eventSink = eventsRecorder,
+            ),
+        )
+        val text = activity!!.getString(R.string.screen_start_chat_join_room_by_address_action)
+        onNodeWithText(text).assertDoesNotExist()
     }
 
     @Test
@@ -134,8 +129,6 @@ private fun AndroidComposeUiTest<ComponentActivity>.setStartChatView(
     onCloseClick: () -> Unit = EnsureNeverCalled(),
     onNewRoomClick: () -> Unit = EnsureNeverCalled(),
     onOpenDM: (RoomId) -> Unit = EnsureNeverCalledWithParam(),
-    onInviteFriendsClick: () -> Unit = EnsureNeverCalled(),
-    onJoinRoomByAddressClick: () -> Unit = EnsureNeverCalled(),
     onRoomDirectorySearchClick: () -> Unit = EnsureNeverCalled(),
 ) {
     setContent {
@@ -144,8 +137,6 @@ private fun AndroidComposeUiTest<ComponentActivity>.setStartChatView(
             onCloseClick = onCloseClick,
             onNewRoomClick = onNewRoomClick,
             onOpenDM = onOpenDM,
-            onInviteFriendsClick = onInviteFriendsClick,
-            onJoinByAddressClick = onJoinRoomByAddressClick,
             onRoomDirectorySearchClick = onRoomDirectorySearchClick,
         )
     }

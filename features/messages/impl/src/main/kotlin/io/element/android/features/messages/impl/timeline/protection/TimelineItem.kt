@@ -22,6 +22,7 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemRedactedContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemRoomMembershipContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemRtcNotificationContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemScreenshotNotificationContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStateEventContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStickerContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextContent
@@ -52,6 +53,7 @@ fun TimelineItem.mustBeProtected(): Boolean {
                     TimelineItemRedactedContent,
                     is TimelineItemProfileChangeContent,
                     is TimelineItemRoomMembershipContent,
+                    is TimelineItemScreenshotNotificationContent,
                     is TimelineItemStateEventContent,
                     is TimelineItemEmoteContent,
                     is TimelineItemNoticeContent,

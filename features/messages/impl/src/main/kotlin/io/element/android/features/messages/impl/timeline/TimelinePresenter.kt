@@ -51,9 +51,12 @@ import io.element.android.libraries.matrix.api.core.asEventId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.powerlevels.permissionsAsState
 import io.element.android.libraries.matrix.api.room.roomMembers
+import io.element.android.libraries.matrix.api.timeline.MatrixTimelineItem
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.api.timeline.Timeline
+import io.element.android.libraries.matrix.api.timeline.item.event.ScreenshotNotificationContent
 import io.element.android.libraries.matrix.api.timeline.item.event.TimelineItemEventOrigin
+import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction.DisplayFirstTimelineItems
 import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction.NotificationToMessage
@@ -75,6 +78,7 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 const val FOCUS_ON_PINNED_EVENT_DEBOUNCE_DURATION_IN_MILLIS = 200L
+const val SCREENSHOT_NOTIFICATION_MAX_AGE_MILLIS = 30_000L
 
 @AssistedInject
 class TimelinePresenter(
@@ -114,6 +118,7 @@ class TimelinePresenter(
         )
     )
     private var timelineItems by mutableStateOf<ImmutableList<TimelineItem>>(persistentListOf())
+    private var screenshotNotification by mutableStateOf<ScreenshotNotification?>(null)
 
     private val focusRequestState: MutableState<FocusRequestState> = mutableStateOf(FocusRequestState.None)
 
@@ -254,6 +259,7 @@ class TimelinePresenter(
                 room.membersStateFlow,
                 sessionPreferencesStore.isRenderReadReceiptsEnabled(),
             ) { items, membersState, renderReadReceipts ->
+                screenshotNotification = items.latestIncomingScreenshotNotification()
                 val parent = analyticsService.getLongRunningTransaction(DisplayFirstTimelineItems)
                 val transaction = parent?.startChild("timelineItemsFactory.replaceWith", "Processing timeline items")
                 transaction?.putExtraData(AnalyticsUserData.TIMELINE_ITEM_COUNT, items.count().toString())
@@ -321,8 +327,27 @@ class TimelinePresenter(
             messageShieldDialogData = messageShieldDialogData.value,
             resolveVerifiedUserSendFailureState = resolveVerifiedUserSendFailureState,
             displayThreadSummaries = displayThreadSummaries,
+            screenshotNotification = screenshotNotification,
             eventSink = ::handleEvent,
         )
+    }
+
+    private fun List<MatrixTimelineItem>.latestIncomingScreenshotNotification(): ScreenshotNotification? {
+        return asSequence()
+            .filterIsInstance<MatrixTimelineItem.Event>()
+            .map { it.event }
+            .filter { it.content is ScreenshotNotificationContent && !it.isOwn }
+            .firstOrNull { event ->
+                System.currentTimeMillis() - event.timestamp <= SCREENSHOT_NOTIFICATION_MAX_AGE_MILLIS
+            }
+            ?.let { event ->
+                ScreenshotNotification(
+                    eventId = event.eventId,
+                    senderId = event.sender,
+                    senderName = event.senderProfile.getDisambiguatedDisplayName(event.sender),
+                    timestamp = event.timestamp,
+                )
+            }
     }
 
     private suspend fun focusOnEvent(

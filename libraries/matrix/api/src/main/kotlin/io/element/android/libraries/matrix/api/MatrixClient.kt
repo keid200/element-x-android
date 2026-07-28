@@ -51,9 +51,22 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Optional
 
+enum class MatrixPresenceState {
+    ONLINE,
+    UNAVAILABLE,
+    OFFLINE,
+}
+
+data class UserPresence(
+    val presence: MatrixPresenceState,
+    val lastActiveAgoMs: Long?,
+    val currentlyActive: Boolean?,
+)
+
 interface MatrixClient {
     val sessionId: SessionId
     val deviceId: DeviceId
+    val homeserverUrl: String
     val sessionPaths: SessionPaths
     val userProfile: StateFlow<MatrixUser>
     val roomListService: RoomListService
@@ -156,6 +169,10 @@ interface MatrixClient {
      * Execute generic GET requests through the SDKs internal HTTP client.
      */
     suspend fun getUrl(url: String): Result<ByteArray>
+
+    suspend fun getPresence(userId: UserId): Result<UserPresence>
+
+    suspend fun setPresence(presence: MatrixPresenceState, immediate: Boolean): Result<Unit>
 
     /**
      * Get a room preview for a given room ID or alias. This is especially useful for rooms that the user is not a member of, or hasn't joined yet.

@@ -8,20 +8,24 @@
 
 package io.element.android.features.messages.impl.topbars
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -30,7 +34,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.messages.impl.DmHeaderPresence
 import io.element.android.features.messages.impl.MessagesMenuActions
+import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.SharedHistoryIcon
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.features.roomcall.api.aStandByCallState
@@ -63,7 +69,9 @@ internal fun MessagesViewTopBar(
     roomAvatar: AvatarData,
     isTombstoned: Boolean,
     heroes: ImmutableList<AvatarData>,
+    isDm: Boolean,
     dmUserIdentityState: IdentityState?,
+    dmPresence: DmHeaderPresence,
     sharedHistoryIcon: SharedHistoryIcon,
     onRoomDetailsClick: () -> Unit,
     onBackClick: () -> Unit,
@@ -91,6 +99,8 @@ internal fun MessagesViewTopBar(
                     roomAvatar = roomAvatar,
                     isTombstoned = isTombstoned,
                     heroes = heroes,
+                    isDm = isDm,
+                    dmPresence = dmPresence,
                     modifier = titleModifier
                 )
 
@@ -144,28 +154,94 @@ private fun RoomAvatarAndNameRow(
     roomAvatar: AvatarData,
     heroes: ImmutableList<AvatarData>,
     isTombstoned: Boolean,
+    isDm: Boolean,
+    dmPresence: DmHeaderPresence,
     modifier: Modifier = Modifier
 ) {
+    val presenceText = dmPresence.toSubtitle(showFallback = isDm)
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Avatar(
-            avatarData = roomAvatar,
-            avatarType = AvatarType.Room(
-                heroes = heroes,
-                isTombstoned = isTombstoned,
-            ),
-        )
-        Text(
-            modifier = Modifier
-                .padding(start = 8.dp),
-            text = roomName ?: stringResource(CommonStrings.common_no_room_name),
-            style = ElementTheme.typography.fontBodyLgMedium,
-            fontStyle = FontStyle.Italic.takeIf { roomName == null },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Box {
+            Avatar(
+                avatarData = roomAvatar,
+                avatarType = AvatarType.Room(
+                    heroes = heroes,
+                    isTombstoned = isTombstoned,
+                ),
+            )
+            if (dmPresence is DmHeaderPresence.Online) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(12.dp)
+                        .clip(CircleShape)
+                        .background(ElementTheme.colors.bgCanvasDefault)
+                        .padding(2.dp)
+                        .clip(CircleShape)
+                        .background(ElementTheme.colors.iconSuccessPrimary)
+                )
+            }
+        }
+        Column(
+            modifier = Modifier.padding(start = 8.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = roomName ?: stringResource(CommonStrings.common_no_room_name),
+                style = ElementTheme.typography.fontBodyLgMedium,
+                fontStyle = FontStyle.Italic.takeIf { roomName == null },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (presenceText != null) {
+                Text(
+                    text = presenceText,
+                    style = ElementTheme.typography.fontBodySmRegular,
+                    color = ElementTheme.colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DmHeaderPresence.toSubtitle(showFallback: Boolean): String? {
+    return when (this) {
+        DmHeaderPresence.Unknown -> stringResource(CommonStrings.common_offline).takeIf { showFallback }
+        DmHeaderPresence.Online -> stringResource(R.string.screen_room_dm_presence_online)
+        DmHeaderPresence.Offline -> stringResource(CommonStrings.common_offline)
+        is DmHeaderPresence.LastSeen -> {
+            val elapsedMillis = lastActiveAgoMillis.coerceAtLeast(0)
+            val elapsedMinutes = elapsedMillis / 60_000
+            when {
+                elapsedMinutes < 1 -> stringResource(R.string.screen_room_dm_presence_last_seen_just_now)
+                elapsedMinutes < 60 -> pluralStringResource(
+                    R.plurals.screen_room_dm_presence_last_seen_minutes,
+                    elapsedMinutes.toInt(),
+                    elapsedMinutes.toInt(),
+                )
+                elapsedMinutes < 1_440 -> {
+                    val elapsedHours = (elapsedMinutes / 60).toInt().coerceAtLeast(1)
+                    pluralStringResource(
+                        R.plurals.screen_room_dm_presence_last_seen_hours,
+                        elapsedHours,
+                        elapsedHours,
+                    )
+                }
+                else -> {
+                    val elapsedDays = (elapsedMinutes / 1_440).toInt().coerceAtLeast(1)
+                    pluralStringResource(
+                        R.plurals.screen_room_dm_presence_last_seen_days,
+                        elapsedDays,
+                        elapsedDays,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -183,6 +259,8 @@ internal fun MessagesViewTopBarPreview() = ElementPreview {
         heroes: ImmutableList<AvatarData> = persistentListOf(),
         roomCallState: RoomCallState = RoomCallState.Unavailable,
         dmUserIdentityState: IdentityState? = null,
+        dmPresence: DmHeaderPresence = DmHeaderPresence.Unknown,
+        isDm: Boolean = false,
         sharedHistoryIcon: SharedHistoryIcon = SharedHistoryIcon.NONE,
         displayThreads: Boolean = false,
     ) = MessagesViewTopBar(
@@ -190,7 +268,9 @@ internal fun MessagesViewTopBarPreview() = ElementPreview {
         roomAvatar = roomAvatar,
         isTombstoned = isTombstoned,
         heroes = heroes,
+        isDm = isDm,
         dmUserIdentityState = dmUserIdentityState,
+        dmPresence = dmPresence,
         sharedHistoryIcon = sharedHistoryIcon,
         onRoomDetailsClick = {},
         onBackClick = {},
@@ -223,7 +303,8 @@ internal fun MessagesViewTopBarPreview() = ElementPreview {
                 url = "https://some-avatar.jpg"
             ),
             roomCallState = aStandByCallState(canStartCall = false),
-            dmUserIdentityState = IdentityState.Verified
+            dmUserIdentityState = IdentityState.Verified,
+            dmPresence = DmHeaderPresence.Online,
         )
         HorizontalDivider()
         AMessagesViewTopBar(
@@ -235,6 +316,7 @@ internal fun MessagesViewTopBarPreview() = ElementPreview {
         AMessagesViewTopBar(
             roomName = "A DM with shared history",
             dmUserIdentityState = IdentityState.Verified,
+            dmPresence = DmHeaderPresence.LastSeen(3_600_000),
             sharedHistoryIcon = SharedHistoryIcon.SHARED,
         )
         HorizontalDivider()

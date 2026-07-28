@@ -8,6 +8,9 @@
 
 package io.element.android.features.messages.impl
 
+import android.app.Activity
+import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -32,6 +35,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,6 +78,7 @@ import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBan
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerView
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerViewDefaults
 import io.element.android.features.messages.impl.timeline.FOCUS_ON_PINNED_EVENT_DEBOUNCE_DURATION_IN_MILLIS
+import io.element.android.features.messages.impl.timeline.ScreenshotNotification
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelineView
 import io.element.android.features.messages.impl.timeline.aGroupedEvents
@@ -128,6 +133,7 @@ import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.wysiwyg.link.Link
 import kotlinx.collections.immutable.persistentListOf
 import timber.log.Timber
+import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -154,6 +160,12 @@ fun MessagesView(
     KeepScreenOn(state.voiceMessageComposerState.keepScreenOn)
 
     HideKeyboardWhenDisposed()
+
+    if (state.canSendScreenshotNotification) {
+        ScreenshotCaptureEffect {
+            state.eventSink(MessagesEvent.ScreenshotDetected)
+        }
+    }
 
     val snackbarHostState = rememberSnackbarHostState(snackbarMessage = state.snackbarMessage)
 
@@ -234,7 +246,9 @@ fun MessagesView(
                             roomAvatar = state.roomAvatar,
                             isTombstoned = state.isTombstoned,
                             heroes = state.heroes,
+                            isDm = state.isDm,
                             dmUserIdentityState = state.dmUserVerificationState,
+                            dmPresence = state.dmPresence,
                             sharedHistoryIcon = state.topBarSharedHistoryIcon,
                             onBackClick = { hidingKeyboard { onBackClick() } },
                             onRoomDetailsClick = { hidingKeyboard { onRoomDetailsClick() } },
@@ -301,6 +315,12 @@ fun MessagesView(
                             onSelectSuggestion = {
                                 state.composerState.eventSink(MessageComposerEvent.InsertSuggestion(it))
                             }
+                        )
+                        ScreenshotNotificationBanner(
+                            notification = state.timelineState.screenshotNotification,
+                            modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
                         )
                     }
                 },
@@ -411,6 +431,63 @@ fun MessagesView(
         state = state.linkState,
     )
 }
+
+@Composable
+private fun ScreenshotCaptureEffect(onScreenshotDetected: () -> Unit) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+    val activity = LocalActivity.current ?: return
+    DisposableEffect(activity, onScreenshotDetected) {
+        val callback = Activity.ScreenCaptureCallback {
+            onScreenshotDetected()
+        }
+        activity.registerScreenCaptureCallback(activity.mainExecutor, callback)
+        onDispose {
+            activity.unregisterScreenCaptureCallback(callback)
+        }
+    }
+}
+
+@Composable
+private fun ScreenshotNotificationBanner(
+    notification: ScreenshotNotification?,
+    modifier: Modifier = Modifier,
+) {
+    var visible by remember(notification?.eventId, notification?.timestamp) { mutableStateOf(notification != null) }
+    LaunchedEffect(notification?.eventId, notification?.timestamp) {
+        if (notification != null) {
+            visible = true
+            delay(SCREENSHOT_NOTIFICATION_BANNER_DURATION_MILLIS)
+            visible = false
+        }
+    }
+    AnimatedVisibility(
+        visible = visible && notification != null,
+        enter = expandVertically(),
+        exit = shrinkVertically(),
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        color = ElementTheme.colors.bgSubtleSecondary,
+                        shape = MaterialTheme.shapes.medium,
+                    )
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.screen_room_screenshot_notification, notification?.senderName.orEmpty()),
+                style = ElementTheme.typography.fontBodyMdMedium,
+                color = ElementTheme.colors.textPrimary,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+private const val SCREENSHOT_NOTIFICATION_BANNER_DURATION_MILLIS = 5_000L
 
 @Composable
 internal fun RowScope.MessagesMenuActions(

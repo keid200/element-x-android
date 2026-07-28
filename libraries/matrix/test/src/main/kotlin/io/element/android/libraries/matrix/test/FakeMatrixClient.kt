@@ -10,6 +10,8 @@ package io.element.android.libraries.matrix.test
 
 import io.element.android.libraries.matrix.api.HomeserverCapabilitiesProvider
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.MatrixPresenceState
+import io.element.android.libraries.matrix.api.UserPresence
 import io.element.android.libraries.matrix.api.analytics.SdkStoreSizes
 import io.element.android.libraries.matrix.api.core.DeviceId
 import io.element.android.libraries.matrix.api.core.EventId
@@ -100,6 +102,8 @@ class FakeMatrixClient(
     private val clearCacheLambda: () -> Unit = { lambdaError() },
     private val userIdServerNameLambda: () -> String = { lambdaError() },
     private val getUrlLambda: (String) -> Result<ByteArray> = { lambdaError() },
+    private val getPresenceLambda: (UserId) -> Result<UserPresence> = { lambdaError() },
+    private val setPresenceLambda: (MatrixPresenceState, Boolean) -> Result<Unit> = { _, _ -> Result.success(Unit) },
     private val canDeactivateAccountResult: () -> Boolean = { lambdaError() },
     private val deactivateAccountResult: (String, Boolean) -> Result<Unit> = { _, _ -> lambdaError() },
     private val currentSlidingSyncVersionLambda: () -> Result<SlidingSyncVersion> = { lambdaError() },
@@ -121,6 +125,7 @@ class FakeMatrixClient(
     private val getMapStyleUrlResult: () -> Result<String?> = { lambdaError() },
     private val getDatabaseSizesLambda: () -> Result<SdkStoreSizes> = { lambdaError() },
     private val resetWellKnownConfigLambda: () -> Result<Unit> = { lambdaError() },
+    override val homeserverUrl: String = "https://matrix.example.org",
 ) : MatrixClient {
     var setDisplayNameCalled: Boolean = false
         private set
@@ -343,6 +348,14 @@ class FakeMatrixClient(
 
     override suspend fun getUrl(url: String): Result<ByteArray> {
         return getUrlLambda(url)
+    }
+
+    override suspend fun getPresence(userId: UserId): Result<UserPresence> {
+        return getPresenceLambda(userId)
+    }
+
+    override suspend fun setPresence(presence: MatrixPresenceState, immediate: Boolean): Result<Unit> {
+        return setPresenceLambda(presence, immediate)
     }
 
     override suspend fun currentSlidingSyncVersion(): Result<SlidingSyncVersion> {

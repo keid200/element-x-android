@@ -76,6 +76,7 @@ class RoomListRoomSummaryFactory(
             }.toImmutableList(),
             isTombstoned = roomInfo.successorRoom != null,
             isSpace = roomInfo.isSpace,
+            dmUserId = roomInfo.heroes.singleOrNull()?.userId.takeIf { roomInfo.isDm },
         )
     }
 

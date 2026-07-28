@@ -31,6 +31,7 @@ data class RoomDetailsState(
     val memberCount: Long,
     val isEncrypted: Boolean,
     val roomType: RoomDetailsType,
+    val dmPresence: DmPresence,
     val dmOtherMemberDetailsState: UserProfileState?,
     val canEdit: Boolean,
     val canInvite: Boolean,
@@ -79,6 +80,13 @@ data class RoomDetailsState(
 sealed interface RoomDetailsType {
     data object Room : RoomDetailsType
     data class Dm(val otherMember: RoomMember) : RoomDetailsType
+}
+
+@Immutable
+sealed interface DmPresence {
+    data object Unknown : DmPresence
+    data object Online : DmPresence
+    data class LastSeen(val lastActiveAgoMillis: Long) : DmPresence
 }
 
 @Immutable

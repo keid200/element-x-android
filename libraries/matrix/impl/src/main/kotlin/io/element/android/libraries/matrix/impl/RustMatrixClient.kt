@@ -19,6 +19,8 @@ import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.matrix.api.HomeserverCapabilitiesProvider
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.MatrixPresenceState
+import io.element.android.libraries.matrix.api.UserPresence
 import io.element.android.libraries.matrix.api.analytics.SdkStoreSizes
 import io.element.android.libraries.matrix.api.core.DeviceId
 import io.element.android.libraries.matrix.api.core.EventId
@@ -126,8 +128,13 @@ import org.matrix.rustcomponents.sdk.RoomInfoListener
 import org.matrix.rustcomponents.sdk.SendQueueRoomErrorListener
 import org.matrix.rustcomponents.sdk.TaskHandle
 import org.matrix.rustcomponents.sdk.use
+import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URLEncoder
+import java.net.URL
+import java.nio.charset.StandardCharsets
 import java.util.Optional
 import kotlin.jvm.optionals.getOrNull
 import kotlin.time.Duration
@@ -138,6 +145,7 @@ import org.matrix.rustcomponents.sdk.SyncService as ClientSyncService
 
 class RustMatrixClient(
     override val sessionPaths: SessionPaths,
+    override val homeserverUrl: String,
     private val innerClient: Client,
     private val sessionStore: SessionStore,
     private val sessionDelegate: RustClientSessionDelegate,
@@ -322,6 +330,68 @@ class RustMatrixClient(
         runCatchingExceptions {
             innerClient.getUrl(url)
         }.mapFailure { it.mapClientException() }
+    }
+
+    override suspend fun getPresence(userId: UserId): Result<UserPresence> = withContext(sessionDispatcher) {
+        runCatchingExceptions {
+            val accessToken = innerClient.session().accessToken
+            val encodedUserId = URLEncoder.encode(userId.value, StandardCharsets.UTF_8.name())
+            val url = URL("${homeserverUrl.trimEnd('/')}/_matrix/client/v3/presence/$encodedUserId/status")
+            val connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 30_000
+                readTimeout = 30_000
+                setRequestProperty("Authorization", "Bearer $accessToken")
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                val responseCode = connection.responseCode
+                val response = if (responseCode in 200..299) {
+                    connection.inputStream.use { it.readBytes() }
+                } else {
+                    val error = connection.errorStream?.use { it.readBytes().toString(StandardCharsets.UTF_8) }.orEmpty()
+                    error("Presence request failed with HTTP $responseCode: $error")
+                }
+                val json = JSONObject(String(response, StandardCharsets.UTF_8))
+                UserPresence(
+                    presence = json.optString("presence").toMatrixPresenceState(),
+                    lastActiveAgoMs = if (json.has("last_active_ago")) json.optLong("last_active_ago") else null,
+                    currentlyActive = if (json.has("currently_active")) json.optBoolean("currently_active") else null,
+                )
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
+    override suspend fun setPresence(presence: MatrixPresenceState, immediate: Boolean): Result<Unit> = withContext(sessionDispatcher) {
+        runCatchingExceptions {
+            val accessToken = innerClient.session().accessToken
+            val url = URL("${homeserverUrl.trimEnd('/')}/_matrix/client/v3/presence/${sessionId.value}/status")
+            val connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "PUT"
+                doOutput = true
+                connectTimeout = 30_000
+                readTimeout = 30_000
+                setRequestProperty("Authorization", "Bearer $accessToken")
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Content-Type", "application/json")
+            }
+            try {
+                val request = JSONObject()
+                    .put("presence", presence.toMatrixPresenceString())
+                    .toString()
+                    .toByteArray(StandardCharsets.UTF_8)
+                connection.outputStream.use { it.write(request) }
+                val responseCode = connection.responseCode
+                if (responseCode !in 200..299) {
+                    val error = connection.errorStream?.use { it.readBytes().toString(StandardCharsets.UTF_8) }.orEmpty()
+                    error("Set presence request failed with HTTP $responseCode: $error")
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }
     }
 
     override suspend fun getRoom(roomId: RoomId): BaseRoom? = withContext(sessionDispatcher) {
@@ -878,3 +948,20 @@ private fun defaultRoomCreationPowerLevels(isPublic: Boolean, isSpace: Boolean) 
         mapOf()
     }
 )
+
+private fun String.toMatrixPresenceState(): MatrixPresenceState {
+    return when (this) {
+        "online" -> MatrixPresenceState.ONLINE
+        "unavailable" -> MatrixPresenceState.UNAVAILABLE
+        "offline" -> MatrixPresenceState.OFFLINE
+        else -> MatrixPresenceState.OFFLINE
+    }
+}
+
+private fun MatrixPresenceState.toMatrixPresenceString(): String {
+    return when (this) {
+        MatrixPresenceState.ONLINE -> "online"
+        MatrixPresenceState.UNAVAILABLE -> "unavailable"
+        MatrixPresenceState.OFFLINE -> "offline"
+    }
+}

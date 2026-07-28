@@ -21,6 +21,11 @@ import io.element.android.libraries.matrix.api.timeline.item.EventThreadInfo
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 
+const val SCREENSHOT_NOTIFICATION_EVENT_TYPE = "com.silent.screenshot"
+const val SCREENSHOT_NOTIFICATION_ROOM_EVENT_TYPE = "m.room.message"
+const val SCREENSHOT_NOTIFICATION_MSG_TYPE = "com.cybershieldits.screenshot"
+const val LEGACY_SCREENSHOT_NOTIFICATION_MSG_TYPE = "com.silent.screenshot"
+
 @Immutable
 sealed interface EventContent
 
@@ -98,6 +103,8 @@ data class FailedToParseMessageLikeContent(
     val eventType: String,
     val error: String
 ) : EventContent
+
+data object ScreenshotNotificationContent : EventContent
 
 data class FailedToParseStateContent(
     val eventType: String,

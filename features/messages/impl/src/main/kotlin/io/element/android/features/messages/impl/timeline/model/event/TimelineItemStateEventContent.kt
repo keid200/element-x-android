@@ -13,3 +13,9 @@ data class TimelineItemStateEventContent(
 ) : TimelineItemStateContent {
     override val type: String = "TimelineItemStateEventContent"
 }
+
+data class TimelineItemScreenshotNotificationContent(
+    override val body: String,
+) : TimelineItemStateContent {
+    override val type: String = "TimelineItemScreenshotNotificationContent"
+}

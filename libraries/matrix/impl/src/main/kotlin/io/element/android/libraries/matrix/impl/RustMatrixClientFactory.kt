@@ -117,11 +117,11 @@ class RustMatrixClientFactory(
 
         val syncService = client.syncService()
             .withSharePos(true)
-            .withOfflineMode()
             .finish()
 
         return RustMatrixClient(
             sessionPaths = sessionData.getSessionPaths(),
+            homeserverUrl = sessionData.homeserverUrl,
             innerClient = client,
             sessionStore = sessionStore,
             appCoroutineScope = appCoroutineScope,

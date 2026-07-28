@@ -21,6 +21,7 @@ import io.element.android.libraries.androidutils.diff.MutableListDiffCache
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.timeline.MatrixTimelineItem
+import io.element.android.libraries.matrix.api.timeline.item.event.ScreenshotNotificationContent
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
@@ -66,9 +67,12 @@ class TimelineItemsFactory(
         roomMembers: List<RoomMember>,
         renderReadReceipts: Boolean,
     ) = withContext(dispatchers.computation) {
+        val filteredTimelineItems = timelineItems.filterNot { item ->
+            item is MatrixTimelineItem.Event && item.event.content is ScreenshotNotificationContent && item.event.isOwn
+        }
         lock.withLock {
-            diffCacheUpdater.updateWith(timelineItems)
-            buildAndEmitTimelineItemStates(timelineItems, roomMembers, renderReadReceipts)
+            diffCacheUpdater.updateWith(filteredTimelineItems)
+            buildAndEmitTimelineItemStates(filteredTimelineItems, roomMembers, renderReadReceipts)
         }
     }
 

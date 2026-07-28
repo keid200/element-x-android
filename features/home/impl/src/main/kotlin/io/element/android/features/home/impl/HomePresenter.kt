@@ -9,6 +9,7 @@
 package io.element.android.features.home.impl
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -28,11 +29,16 @@ import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatch
 import io.element.android.libraries.designsystem.utils.snackbar.collectSnackbarMessageAsState
 import io.element.android.libraries.indicator.api.IndicatorService
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.MatrixPresenceState
 import io.element.android.libraries.matrix.api.sync.SyncService
+import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import io.element.android.libraries.sessionstorage.api.SessionStore
+import io.element.android.services.appnavstate.api.AppForegroundStateService
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 @Inject
 class HomePresenter(
@@ -45,6 +51,8 @@ class HomePresenter(
     private val logoutPresenter: Presenter<DirectLogoutState>,
     private val rageshakeFeatureAvailability: RageshakeFeatureAvailability,
     private val sessionStore: SessionStore,
+    private val sessionPreferencesStore: SessionPreferencesStore,
+    private val appForegroundStateService: AppForegroundStateService,
 ) : Presenter<HomeState> {
     private val currentUserWithNeighborsBuilder = CurrentUserWithNeighborsBuilder()
 
@@ -72,6 +80,31 @@ class HomePresenter(
         LaunchedEffect(Unit) {
             // Force a refresh of the profile
             client.getUserProfile()
+        }
+        LaunchedEffect(Unit) {
+            combine(
+                sessionPreferencesStore.isSharePresenceEnabled(),
+                appForegroundStateService.isInForeground,
+            ) { sharePresence, isInForeground ->
+                when {
+                    !sharePresence -> MatrixPresenceState.OFFLINE
+                    isInForeground -> MatrixPresenceState.ONLINE
+                    else -> MatrixPresenceState.UNAVAILABLE
+                }
+            }
+                .distinctUntilChanged()
+                .collect { presence ->
+                    client.setPresence(presence, immediate = true)
+                        .onFailure { Timber.w(it, "Failed to publish Matrix presence: $presence") }
+                }
+        }
+        DisposableEffect(Unit) {
+            onDispose {
+                coroutineState.launch {
+                    client.setPresence(MatrixPresenceState.UNAVAILABLE, immediate = true)
+                        .onFailure { Timber.w(it, "Failed to publish unavailable Matrix presence on dispose") }
+                }
+            }
         }
         // Avatar indicator
         val showAvatarIndicator by indicatorService.showRoomListTopBarIndicator()

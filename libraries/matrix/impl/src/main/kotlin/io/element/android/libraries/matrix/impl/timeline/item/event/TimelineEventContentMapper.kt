@@ -20,14 +20,20 @@ import io.element.android.libraries.matrix.api.timeline.item.event.CallNotifyCon
 import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseMessageLikeContent
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseStateContent
+import io.element.android.libraries.matrix.api.timeline.item.event.LEGACY_SCREENSHOT_NOTIFICATION_MSG_TYPE
 import io.element.android.libraries.matrix.api.timeline.item.event.LegacyCallInviteContent
 import io.element.android.libraries.matrix.api.timeline.item.event.LiveLocationContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MembershipChange
+import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
+import io.element.android.libraries.matrix.api.timeline.item.event.OtherMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.OtherState
 import io.element.android.libraries.matrix.api.timeline.item.event.PollContent
 import io.element.android.libraries.matrix.api.timeline.item.event.ProfileChangeContent
 import io.element.android.libraries.matrix.api.timeline.item.event.RedactedContent
 import io.element.android.libraries.matrix.api.timeline.item.event.RoomMembershipContent
+import io.element.android.libraries.matrix.api.timeline.item.event.SCREENSHOT_NOTIFICATION_EVENT_TYPE
+import io.element.android.libraries.matrix.api.timeline.item.event.SCREENSHOT_NOTIFICATION_MSG_TYPE
+import io.element.android.libraries.matrix.api.timeline.item.event.ScreenshotNotificationContent
 import io.element.android.libraries.matrix.api.timeline.item.event.StateContent
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerContent
 import io.element.android.libraries.matrix.api.timeline.item.event.UnableToDecryptContent
@@ -58,10 +64,14 @@ class TimelineEventContentMapper(
         return content.use {
             when (it) {
                 is TimelineItemContent.FailedToParseMessageLike -> {
-                    FailedToParseMessageLikeContent(
-                        eventType = it.eventType,
-                        error = it.error
-                    )
+                    if (it.eventType == SCREENSHOT_NOTIFICATION_EVENT_TYPE) {
+                        ScreenshotNotificationContent
+                    } else {
+                        FailedToParseMessageLikeContent(
+                            eventType = it.eventType,
+                            error = it.error
+                        )
+                    }
                 }
                 is TimelineItemContent.FailedToParseState -> {
                     FailedToParseStateContent(
@@ -78,7 +88,7 @@ class TimelineEventContentMapper(
                                 message = kind,
                                 inReplyTo = inReplyTo,
                                 threadInfo = extractThreadInfo(it.content)
-                            )
+                            ).mapScreenshotNotification()
                         }
                         is MsgLikeKind.Redacted -> {
                             RedactedContent
@@ -195,6 +205,15 @@ class TimelineEventContentMapper(
                 numberOfReplies = numberOfReplies,
             )
         }
+    }
+}
+
+private fun MessageContent.mapScreenshotNotification(): EventContent {
+    val msgType = (type as? OtherMessageType)?.msgType
+    return if (msgType == SCREENSHOT_NOTIFICATION_MSG_TYPE || msgType == LEGACY_SCREENSHOT_NOTIFICATION_MSG_TYPE) {
+        ScreenshotNotificationContent
+    } else {
+        this
     }
 }
 

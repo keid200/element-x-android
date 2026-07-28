@@ -34,6 +34,7 @@ data class MessagesState(
     val roomName: String?,
     val roomAvatar: AvatarData,
     val heroes: ImmutableList<AvatarData>,
+    val isDm: Boolean,
     val userEventPermissions: UserEventPermissions,
     val composerState: MessageComposerState,
     val voiceMessageComposerState: VoiceMessageComposerState,
@@ -53,12 +54,14 @@ data class MessagesState(
     val appName: String,
     val pinnedMessagesBannerState: PinnedMessagesBannerState,
     val dmUserVerificationState: IdentityState?,
+    val dmPresence: DmHeaderPresence,
     val roomMemberModerationState: RoomMemberModerationState,
     /** Type of "shared history" icon to show in the top bar. */
     val topBarSharedHistoryIcon: SharedHistoryIcon,
     val successorRoom: SuccessorRoom?,
     val threads: Threads,
     val showLiveLocationShareBanner: Boolean,
+    val canSendScreenshotNotification: Boolean,
     val eventSink: (MessagesEvent) -> Unit
 ) {
     val isTombstoned = successorRoom != null
@@ -79,4 +82,11 @@ enum class SharedHistoryIcon {
 
     /** history_visibility: world_readable. */
     WORLD_READABLE
+}
+
+sealed interface DmHeaderPresence {
+    data object Unknown : DmHeaderPresence
+    data object Online : DmHeaderPresence
+    data object Offline : DmHeaderPresence
+    data class LastSeen(val lastActiveAgoMillis: Long) : DmHeaderPresence
 }

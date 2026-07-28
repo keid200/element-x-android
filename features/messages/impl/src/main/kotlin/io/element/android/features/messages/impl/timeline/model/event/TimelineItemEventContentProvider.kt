@@ -111,3 +111,9 @@ fun aTimelineItemStateEventContent(
 ) = TimelineItemStateEventContent(
     body = body,
 )
+
+fun aTimelineItemScreenshotNotificationContent(
+    body: String = "Alice took a screenshot",
+) = TimelineItemScreenshotNotificationContent(
+    body = body,
+)

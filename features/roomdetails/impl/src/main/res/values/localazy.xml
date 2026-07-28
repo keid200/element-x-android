@@ -45,6 +45,20 @@
   <string name="screen_room_details_badge_encrypted">"Encrypted"</string>
   <string name="screen_room_details_badge_not_encrypted">"Not encrypted"</string>
   <string name="screen_room_details_badge_public">"Public room"</string>
+  <string name="screen_room_details_dm_presence_last_seen_just_now">"Last seen just now"</string>
+  <plurals name="screen_room_details_dm_presence_last_seen_days">
+    <item quantity="one">"Last seen %1$d day ago"</item>
+    <item quantity="other">"Last seen %1$d days ago"</item>
+  </plurals>
+  <plurals name="screen_room_details_dm_presence_last_seen_hours">
+    <item quantity="one">"Last seen %1$d hour ago"</item>
+    <item quantity="other">"Last seen %1$d hours ago"</item>
+  </plurals>
+  <plurals name="screen_room_details_dm_presence_last_seen_minutes">
+    <item quantity="one">"Last seen %1$d minute ago"</item>
+    <item quantity="other">"Last seen %1$d minutes ago"</item>
+  </plurals>
+  <string name="screen_room_details_dm_presence_online">"Online"</string>
   <string name="screen_room_details_edit_room_title">"Edit details"</string>
   <string name="screen_room_details_edition_error">"There was an unknown error and the information couldn\'t be changed."</string>
   <string name="screen_room_details_edition_error_title">"Unable to update room"</string>

@@ -12,6 +12,7 @@ import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -71,20 +72,26 @@ import io.element.android.libraries.designsystem.utils.snackbar.collectSnackbarM
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
+import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.MatrixPresenceState
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.core.toThreadId
 import io.element.android.libraries.matrix.api.encryption.EncryptionService
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.RoomInfo
+import io.element.android.libraries.matrix.api.room.RoomMembershipState
 import io.element.android.libraries.matrix.api.room.RoomMembersState
 import io.element.android.libraries.matrix.api.room.history.RoomHistoryVisibility
 import io.element.android.libraries.matrix.api.room.powerlevels.permissionsAsState
+import io.element.android.libraries.matrix.api.room.roomMembers
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
+import io.element.android.libraries.matrix.api.timeline.item.event.SCREENSHOT_NOTIFICATION_MSG_TYPE
+import io.element.android.libraries.matrix.api.timeline.item.event.SCREENSHOT_NOTIFICATION_ROOM_EVENT_TYPE
 import io.element.android.libraries.matrix.ui.messages.reply.map
 import io.element.android.libraries.matrix.ui.model.getAvatarData
-import io.element.android.libraries.matrix.ui.room.getDirectRoomMember
 import io.element.android.libraries.recentemojis.api.AddRecentEmoji
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -92,16 +99,21 @@ import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import timber.log.Timber
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 @AssistedInject
 class MessagesPresenter(
     @Assisted private val navigator: MessagesNavigator,
+    private val client: MatrixClient,
     private val room: JoinedRoom,
     @Assisted private val composerPresenter: Presenter<MessageComposerState>,
     voiceMessageComposerPresenterFactory: DefaultVoiceMessageComposerPresenter.Factory,
@@ -147,6 +159,7 @@ class MessagesPresenter(
     )
 
     private val markingAsReadAndExiting = AtomicBoolean(false)
+    private var lastScreenshotNotificationSentAt = 0L
 
     @Composable
     override fun present(): MessagesState {
@@ -218,7 +231,8 @@ class MessagesPresenter(
         var dmUserVerificationState by remember { mutableStateOf<IdentityState?>(null) }
 
         val membersState by room.membersStateFlow.collectAsState()
-        val dmRoomMember by room.getDirectRoomMember(membersState)
+        val dmUserId by dmUserIdState(roomInfo, membersState)
+        val dmPresence by dmPresenceState(dmUserId)
         val roomMemberIdentityStateChanges = identityChangeState.roomMemberIdentityStateChanges
 
         // The top bar should show a "history" icon if:
@@ -226,11 +240,10 @@ class MessagesPresenter(
         //   * The room's history_visibility allows future users to see content.
         val topBarSharedHistoryIcon = roomInfo.sharedHistoryIcon()
 
-        LifecycleResumeEffect(dmRoomMember, roomInfo.isEncrypted) {
+        LifecycleResumeEffect(dmUserId, roomInfo.isEncrypted) {
             if (roomInfo.isEncrypted == true) {
-                val dmRoomMemberId = dmRoomMember?.userId
                 localCoroutineScope.launch {
-                    dmRoomMemberId?.let { userId ->
+                    dmUserId?.let { userId ->
                         dmUserVerificationState = roomMemberIdentityStateChanges.find { it.identityRoomMember.userId == userId }?.identityState
                             ?: encryptionService.getUserIdentity(userId).getOrNull()
                     }
@@ -263,6 +276,11 @@ class MessagesPresenter(
                 }
                 is MessagesEvent.OnUserClicked -> {
                     roomMemberModerationState.eventSink(RoomMemberModerationEvents.ShowActionsForUser(event.user))
+                }
+                MessagesEvent.ScreenshotDetected -> {
+                    if (roomInfo.isDm && timelineState.timelineMode is Timeline.Mode.Live) {
+                        localCoroutineScope.sendScreenshotNotification()
+                    }
                 }
                 MessagesEvent.StopLiveLocationShare -> {
                     localCoroutineScope.launch {
@@ -300,6 +318,7 @@ class MessagesPresenter(
             roomName = roomInfo.name,
             roomAvatar = roomAvatar,
             heroes = heroes,
+            isDm = roomInfo.isDm,
             userEventPermissions = userEventPermissions,
             composerState = composerState,
             voiceMessageComposerState = voiceMessageComposerState,
@@ -319,6 +338,7 @@ class MessagesPresenter(
             appName = buildMeta.applicationName,
             pinnedMessagesBannerState = pinnedMessagesBannerState,
             dmUserVerificationState = dmUserVerificationState,
+            dmPresence = dmPresence,
             roomMemberModerationState = roomMemberModerationState,
             topBarSharedHistoryIcon = topBarSharedHistoryIcon,
             successorRoom = roomInfo.successorRoom,
@@ -328,8 +348,85 @@ class MessagesPresenter(
                 hasUnreadThreads = false,
             ),
             showLiveLocationShareBanner = isCurrentlySharingLiveLocationInRoom && timelineState.timelineMode !is Timeline.Mode.Thread,
+            canSendScreenshotNotification = roomInfo.isDm && timelineState.timelineMode is Timeline.Mode.Live,
             eventSink = ::handleEvent,
         )
+    }
+
+    private fun CoroutineScope.sendScreenshotNotification() = launch(dispatchers.io) {
+        val now = System.currentTimeMillis()
+        if (now - lastScreenshotNotificationSentAt < SCREENSHOT_NOTIFICATION_SEND_DEBOUNCE_MILLIS) return@launch
+        lastScreenshotNotificationSentAt = now
+        val captureId = UUID.randomUUID().toString()
+        val contentJson = JSONObject()
+            .put("msgtype", SCREENSHOT_NOTIFICATION_MSG_TYPE)
+            .put("body", "A screenshot was taken")
+            .put(
+                SCREENSHOT_NOTIFICATION_MSG_TYPE,
+                JSONObject()
+                    .put("capture_id", captureId)
+                    .put("captured_at", now)
+            )
+            .toString()
+        room.sendRaw(SCREENSHOT_NOTIFICATION_ROOM_EVENT_TYPE, contentJson)
+            .onFailure { Timber.e(it, "Failed to send screenshot notification for roomId=${room.roomId}") }
+    }
+
+    @Composable
+    private fun dmUserIdState(roomInfo: RoomInfo, membersState: RoomMembersState): State<UserId?> {
+        val memberStateUserId = membersState.directRoomUserId(roomInfo)
+        val heroUserId = roomInfo.heroes.singleOrNull()?.userId.takeIf { roomInfo.isDm }
+        return produceState<UserId?>(memberStateUserId ?: heroUserId, roomInfo.isDm, memberStateUserId, heroUserId) {
+            if (!roomInfo.isDm || memberStateUserId != null || heroUserId != null) return@produceState
+            value = withContext(dispatchers.io) {
+                room.getDirectRoomMember()?.userId
+            }
+            if (value == null) {
+                Timber.w("Unable to resolve DM user id for roomId=${room.roomId}; presence subtitle will use offline fallback")
+            }
+        }
+    }
+
+    @Composable
+    private fun dmPresenceState(userId: UserId?): State<DmHeaderPresence> {
+        return produceState<DmHeaderPresence>(DmHeaderPresence.Unknown, userId) {
+            if (userId == null) return@produceState
+            while (isActive) {
+                val presence = fetchDmPresence(userId)
+                if (presence != DmHeaderPresence.Unknown || value == DmHeaderPresence.Unknown) {
+                    value = presence
+                }
+                delay(DM_PRESENCE_REFRESH_INTERVAL_MILLIS)
+            }
+        }
+    }
+
+    private suspend fun fetchDmPresence(userId: UserId): DmHeaderPresence {
+        return client.getPresence(userId)
+            .map { presence ->
+                Timber.d(
+                    "DM header presence for $userId: presence=${presence.presence} " +
+                        "lastActiveAgo=${presence.lastActiveAgoMs} currentlyActive=${presence.currentlyActive}"
+                )
+                when {
+                    presence.presence == MatrixPresenceState.ONLINE -> DmHeaderPresence.Online
+                    presence.lastActiveAgoMs != null -> DmHeaderPresence.LastSeen(presence.lastActiveAgoMs ?: 0L)
+                    presence.presence == MatrixPresenceState.OFFLINE || presence.presence == MatrixPresenceState.UNAVAILABLE -> DmHeaderPresence.Offline
+                    else -> DmHeaderPresence.Unknown
+                }
+            }
+            .onFailure { Timber.w(it, "Failed to fetch DM header presence for $userId") }
+            .getOrDefault(DmHeaderPresence.Unknown)
+    }
+
+    private fun RoomMembersState.directRoomUserId(roomInfo: RoomInfo): UserId? {
+        val candidates = roomMembers()
+            ?.takeIf { roomInfo.isDm }
+            ?.filter { member -> !member.isServiceMember && member.userId != room.sessionId }
+            .orEmpty()
+        return candidates.firstOrNull { it.membership.isActive() }?.userId
+            ?: candidates.firstOrNull { it.membership != RoomMembershipState.BAN }?.userId
+            ?: candidates.firstOrNull()?.userId
     }
 
     private fun RoomInfo.sharedHistoryIcon(): SharedHistoryIcon {
@@ -613,3 +710,6 @@ class MessagesPresenter(
         }
     }
 }
+
+private const val DM_PRESENCE_REFRESH_INTERVAL_MILLIS = 30_000L
+private const val SCREENSHOT_NOTIFICATION_SEND_DEBOUNCE_MILLIS = 3_000L

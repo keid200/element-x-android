@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -163,13 +164,11 @@ fun RoomDetailsView(
                     DmHeaderSection(
                         otherMember = state.roomType.otherMember,
                         roomName = state.roomName,
+                        presence = state.dmPresence,
                         isTombstoned = state.isTombstoned,
                         openAvatarPreview = { name, avatarUrl ->
                             openAvatarPreview(name, avatarUrl)
                         },
-                        onSubtitleClick = { subtitle ->
-                            state.eventSink(RoomDetailsEvent.CopyToClipboard(subtitle))
-                        }
                     )
                 }
             }
@@ -501,9 +500,9 @@ private fun RoomHeaderSection(
 private fun DmHeaderSection(
     otherMember: RoomMember,
     roomName: String,
+    presence: DmPresence,
     isTombstoned: Boolean,
     openAvatarPreview: (name: String, url: String) -> Unit,
-    onSubtitleClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -512,29 +511,43 @@ private fun DmHeaderSection(
             .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Avatar(
-            avatarData = AvatarData(otherMember.userId.value, roomName, otherMember.avatarUrl, AvatarSize.RoomDetailsHeader),
-            avatarType = AvatarType.Room(
-                heroes = persistentListOf(
-                    otherMember.getAvatarData(size = AvatarSize.RoomDetailsHeader)
+        Box {
+            Avatar(
+                avatarData = AvatarData(otherMember.userId.value, roomName, otherMember.avatarUrl, AvatarSize.RoomDetailsHeader),
+                avatarType = AvatarType.Room(
+                    heroes = persistentListOf(
+                        otherMember.getAvatarData(size = AvatarSize.RoomDetailsHeader)
+                    ),
+                    isTombstoned = isTombstoned,
                 ),
-                isTombstoned = isTombstoned,
-            ),
-            contentDescription = stringResource(CommonStrings.a11y_room_avatar),
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable(
-                    enabled = otherMember.avatarUrl != null,
-                    onClickLabel = stringResource(CommonStrings.action_view),
-                ) {
-                    openAvatarPreview(otherMember.getBestName(), otherMember.avatarUrl!!)
-                }
-                .testTag(TestTags.roomDetailAvatar)
-        )
+                contentDescription = stringResource(CommonStrings.a11y_room_avatar),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(
+                        enabled = otherMember.avatarUrl != null,
+                        onClickLabel = stringResource(CommonStrings.action_view),
+                    ) {
+                        openAvatarPreview(otherMember.getBestName(), otherMember.avatarUrl!!)
+                    }
+                    .testTag(TestTags.roomDetailAvatar)
+            )
+            if (presence is DmPresence.Online) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(ElementTheme.colors.bgCanvasDefault)
+                        .padding(3.dp)
+                        .clip(CircleShape)
+                        .background(ElementTheme.colors.iconSuccessPrimary)
+                )
+            }
+        }
         TitleAndSubtitle(
             title = roomName,
-            subtitle = otherMember.userId.value,
-            onSubtitleClick = onSubtitleClick,
+            subtitle = presence.toSubtitle(),
+            onSubtitleClick = null,
         )
     }
 }
@@ -543,7 +556,7 @@ private fun DmHeaderSection(
 private fun TitleAndSubtitle(
     title: String,
     subtitle: String?,
-    onSubtitleClick: (String) -> Unit,
+    onSubtitleClick: ((String) -> Unit)?,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(modifier = Modifier.height(24.dp))
@@ -555,12 +568,52 @@ private fun TitleAndSubtitle(
         if (subtitle != null) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                modifier = Modifier.niceClickable { onSubtitleClick(subtitle) },
+                modifier = if (onSubtitleClick != null) {
+                    Modifier.niceClickable { onSubtitleClick(subtitle) }
+                } else {
+                    Modifier
+                },
                 text = subtitle,
                 style = ElementTheme.typography.fontBodyLgRegular,
                 color = ElementTheme.colors.textSecondary,
                 textAlign = TextAlign.Center,
             )
+        }
+    }
+}
+
+@Composable
+private fun DmPresence.toSubtitle(): String? {
+    return when (this) {
+        DmPresence.Unknown -> null
+        DmPresence.Online -> stringResource(R.string.screen_room_details_dm_presence_online)
+        is DmPresence.LastSeen -> {
+            val elapsedMillis = lastActiveAgoMillis.coerceAtLeast(0)
+            val elapsedMinutes = elapsedMillis / 60_000
+            when {
+                elapsedMinutes < 1 -> stringResource(R.string.screen_room_details_dm_presence_last_seen_just_now)
+                elapsedMinutes < 60 -> pluralStringResource(
+                    R.plurals.screen_room_details_dm_presence_last_seen_minutes,
+                    elapsedMinutes.toInt(),
+                    elapsedMinutes.toInt(),
+                )
+                elapsedMinutes < 1_440 -> {
+                    val elapsedHours = (elapsedMinutes / 60).toInt().coerceAtLeast(1)
+                    pluralStringResource(
+                        R.plurals.screen_room_details_dm_presence_last_seen_hours,
+                        elapsedHours,
+                        elapsedHours,
+                    )
+                }
+                else -> {
+                    val elapsedDays = (elapsedMinutes / 1_440).toInt().coerceAtLeast(1)
+                    pluralStringResource(
+                        R.plurals.screen_room_details_dm_presence_last_seen_days,
+                        elapsedDays,
+                        elapsedDays,
+                    )
+                }
+            }
         }
     }
 }

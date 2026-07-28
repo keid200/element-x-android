@@ -48,7 +48,9 @@ import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsState
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.MatrixPresenceState
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.encryption.RecoveryState
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
@@ -65,6 +67,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -72,7 +75,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 @Inject
 class RoomListPresenter(
@@ -238,6 +243,8 @@ class RoomListPresenter(
         val roomSummaries by produceState(initialValue = AsyncData.Loading()) {
             roomListDataSource.roomSummariesFlow.collect { value = AsyncData.Success(it) }
         }
+        val summaries = roomSummaries.dataOrNull().orEmpty()
+        val onlineDmUserIds by onlineDmUserIdsState(summaries.mapNotNull { it.dmUserId }.distinct())
         val loadingState by roomListDataSource.loadingState.collectAsState()
         val showEmpty by remember {
             derivedStateOf {
@@ -265,11 +272,41 @@ class RoomListPresenter(
                     showUnreadCount = showUnreadCount,
                     fullScreenIntentPermissionsState = fullScreenIntentPermissionsPresenter.present(),
                     batteryOptimizationState = batteryOptimizationPresenter.present(),
-                    summaries = roomSummaries.dataOrNull().orEmpty().toImmutableList(),
+                    summaries = summaries.map { summary ->
+                        summary.copy(isDmOnline = summary.dmUserId != null && summary.dmUserId in onlineDmUserIds)
+                    }.toImmutableList(),
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
                 )
             }
         }
+    }
+
+    @Composable
+    private fun onlineDmUserIdsState(userIds: List<UserId>): State<Set<UserId>> {
+        return produceState<Set<UserId>>(emptySet(), userIds) {
+            if (userIds.isEmpty()) return@produceState
+            while (isActive) {
+                val previous = value
+                value = userIds.mapNotNull { userId ->
+                    when (fetchDmOnline(userId)) {
+                        true -> userId
+                        false -> null
+                        null -> userId.takeIf { it in previous }
+                    }
+                }.toSet()
+                delay(DM_PRESENCE_REFRESH_INTERVAL_MILLIS)
+            }
+        }
+    }
+
+    private suspend fun fetchDmOnline(userId: UserId): Boolean? {
+        return client.getPresence(userId)
+            .map { presence ->
+                Timber.d("Room list DM presence for $userId: presence=${presence.presence}")
+                presence.presence == MatrixPresenceState.ONLINE
+            }
+            .onFailure { Timber.w(it, "Failed to fetch room list DM presence for $userId") }
+            .getOrNull()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -343,3 +380,5 @@ class RoomListPresenter(
         }
     }
 }
+
+private const val DM_PRESENCE_REFRESH_INTERVAL_MILLIS = 30_000L
