@@ -95,6 +95,12 @@ android {
             storePassword = System.getenv("ELEMENT_ANDROID_NIGHTLY_STOREPASSWORD")
                 ?: project.property("signing.element.nightly.storePassword") as? String?
         }
+        register("silentRelease") {
+            keyAlias = System.getenv("SILENT_ANDROID_UPLOAD_KEYID")
+            keyPassword = System.getenv("SILENT_ANDROID_UPLOAD_KEYPASSWORD")
+            storeFile = file("./signature/silent-upload.keystore")
+            storePassword = System.getenv("SILENT_ANDROID_UPLOAD_STOREPASSWORD")
+        }
     }
 
     val baseAppName = BuildTimeConfig.APPLICATION_NAME
@@ -121,7 +127,7 @@ android {
                 "login_redirect_scheme",
                 oAuthRedirectSchemeBase,
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("silentRelease")
 
             optimization {
                 enable = false
